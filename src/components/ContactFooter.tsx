@@ -1,4 +1,4 @@
-import { Facebook, MessageCircle, Phone } from 'lucide-react';
+import { Facebook, Instagram, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { CONTACT_INFO, getWhatsappUrl } from '../data/portfolioData';
 import { type Language, UI_COPY } from '../i18n/translations';
@@ -63,6 +63,15 @@ export function ContactFooter({
                 <span>{footerCopy.fbDirect}</span>
               </a>
               <a
+                href={CONTACT_INFO.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-pink-700 bg-pink-600 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-pink-700"
+              >
+                <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{footerCopy.igDirect}</span>
+              </a>
+              <a
                 href={CONTACT_INFO.tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -70,6 +79,15 @@ export function ContactFooter({
               >
                 <TikTokIcon className="h-4 w-4 shrink-0" />
                 <span>{footerCopy.tiktokDirect}</span>
+              </a>
+              <a
+                href={CONTACT_INFO.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors hover:border-red-300 hover:bg-red-50/40"
+              >
+                <MapPin className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>{footerCopy.mapDirect}</span>
               </a>
               <a
                 href={CONTACT_INFO.phoneHref}
@@ -135,6 +153,16 @@ export function ContactFooter({
               <span>{footerCopy.fbDirect}</span>
             </a>
             <a
+              href={CONTACT_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram WAIL DICO"
+              className="inline-flex items-center gap-1.5 text-pink-600 transition-colors hover:text-pink-700"
+            >
+              <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{footerCopy.igDirect}</span>
+            </a>
+            <a
               href={CONTACT_INFO.tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -143,6 +171,16 @@ export function ContactFooter({
             >
               <TikTokIcon className="h-4 w-4 shrink-0" />
               <span>{footerCopy.tiktokDirect}</span>
+            </a>
+            <a
+              href={CONTACT_INFO.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Google Maps WAIL DICO"
+              className="inline-flex items-center gap-1.5 text-red-600 transition-colors hover:text-red-700"
+            >
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{footerCopy.mapDirect}</span>
             </a>
           </nav>
         </div>

@@ -28,6 +28,7 @@ export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
   // Always open on the Home page when entering the site
   const [currentPage, setCurrentPage] = useState<PageId>('home');
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const handleLanguageChange = useCallback((nextLang: Language) => {
     setLang(nextLang);
@@ -54,6 +55,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.title = PAGE_TITLES[lang][currentPage];
@@ -70,6 +77,26 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      {quotaExceeded && (
+        <div
+          dir="ltr"
+          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
+        >
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       <Navbar
         currentPage={currentPage}
         onNavigate={navigate}

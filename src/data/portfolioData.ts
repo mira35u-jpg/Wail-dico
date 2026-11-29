@@ -26,8 +26,12 @@ export const CONTACT_INFO = {
   phoneDisplay: '0554 09 44 97',
   phoneHref: 'tel:+213554094497',
   facebookUrl: 'https://www.facebook.com/share/1EGC5KneL7/',
+  instagramUrl: 'https://www.instagram.com/wa.il9509?hvrq=MTkwejdsZnJqNnI0cw==',
+  instagramHandle: '@wa.il9509',
   tiktokUrl: 'https://www.tiktok.com/@wail_presentoire_16?_r=1&_t=ZS-9BgC0RCnvkr',
   tiktokHandle: '@wail_presentoire_16',
+  mapsUrl: 'https://maps.app.goo.gl/ryRAynJPKfAAzJ687',
+  locationCoords: { lat: 36.673223, lng: 2.975626 },
   logoSrc: '/assets/aistudio/1000062027_2__872c09fc.jpeg',
   heroSrc: '/src/assets/images/hero_cnc_display_workshop_1795515488881.jpg',
 };

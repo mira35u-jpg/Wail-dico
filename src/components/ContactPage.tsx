@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Facebook,
+  Instagram,
   MapPin,
   MessageCircle,
   Phone,
@@ -20,6 +21,7 @@ import {
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 import { TikTokIcon } from './TikTokIcon';
+import { WorkshopMap } from './WorkshopMap';
 
 interface ContactPageProps {
   onNavigate: (page: PageId) => void;
@@ -83,6 +85,16 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             >
               <Facebook className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{t.fbBtn}</span>
+            </a>
+
+            <a
+              href={CONTACT_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-pink-700 bg-pink-600 px-6 py-3 text-base font-bold text-white whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
+            >
+              <Instagram className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{t.igBtn}</span>
             </a>
 
             <a
@@ -186,6 +198,35 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
           </a>
 
           <a
+            href={CONTACT_INFO.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-pink-300 hover:bg-pink-50/40"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Instagram
+                className="h-5 w-5 shrink-0 text-pink-600"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">
+                  {t.igLabel}
+                </p>
+                <p
+                  dir="ltr"
+                  className="mt-1 truncate text-sm font-bold text-slate-950"
+                >
+                  {CONTACT_INFO.instagramHandle}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-pink-600 whitespace-nowrap shrink-0">
+              <span>{t.igAction}</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </a>
+
+          <a
             href={CONTACT_INFO.tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -211,15 +252,31 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             </span>
           </a>
 
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4">
-            <MapPin className="h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-medium text-slate-500">{t.locLabel}</p>
-              <p className="mt-1 text-base font-bold text-slate-950">
-                {getLocationLabel(lang)}
-              </p>
+          <a
+            href={CONTACT_INFO.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-red-300 hover:bg-red-50/40"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <MapPin className="h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">{t.locLabel}</p>
+                <p className="mt-1 truncate text-base font-bold text-slate-950">
+                  {getLocationLabel(lang)}
+                </p>
+              </div>
             </div>
-          </div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 whitespace-nowrap shrink-0">
+              <span>{t.mapAction}</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </a>
+        </div>
+
+        {/* Interactive Google Map */}
+        <div className="mt-8">
+          <WorkshopMap lang={lang} />
         </div>
 
         {/* Service Details */}
