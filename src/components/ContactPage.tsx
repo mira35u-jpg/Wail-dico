@@ -13,11 +13,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { useState } from 'react';
-import {
-  CONTACT_INFO,
-  getLocationLabel,
-  getWhatsappUrl,
-} from '../data/portfolioData';
+import { useSiteData } from '../context/SiteDataContext';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 import { TikTokIcon } from './TikTokIcon';
@@ -30,6 +26,7 @@ interface ContactPageProps {
 
 export function ContactPage({ onNavigate, lang }: ContactPageProps) {
   const [copiedKey, setCopiedKey] = useState<'wa' | 'tel' | null>(null);
+  const { overrides, contactInfo, getLocationLabel, getWhatsappUrl } = useSiteData();
   const t = UI_COPY[lang].contact;
   const isRtl = lang === 'ar';
 
@@ -70,7 +67,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             </a>
 
             <a
-              href={CONTACT_INFO.phoneHref}
+              href={contactInfo.phoneHref}
               className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-slate-950 px-6 py-3 text-base font-bold text-white whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
             >
               <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -78,7 +75,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             </a>
 
             <a
-              href={CONTACT_INFO.facebookUrl}
+              href={contactInfo.facebookUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-blue-700 bg-blue-600 px-6 py-3 text-base font-bold text-white whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
@@ -88,7 +85,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             </a>
 
             <a
-              href={CONTACT_INFO.instagramUrl}
+              href={contactInfo.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-pink-700 bg-pink-600 px-6 py-3 text-base font-bold text-white whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
@@ -98,7 +95,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
             </a>
 
             <a
-              href={CONTACT_INFO.tiktokUrl}
+              href={contactInfo.tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-slate-900 bg-slate-900 px-6 py-3 text-base font-bold text-white whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
@@ -118,12 +115,12 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
                 dir="ltr"
                 className="mt-1 font-mono-nums text-base font-bold text-slate-950 sm:text-lg"
               >
-                {CONTACT_INFO.whatsappDisplay}
+                {contactInfo.whatsappDisplay}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => handleCopy('0560295048', 'wa')}
+              onClick={() => handleCopy(contactInfo.whatsappDisplay, 'wa')}
               aria-label={t.copyBtn}
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
             >
@@ -148,12 +145,12 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
                 dir="ltr"
                 className="mt-1 font-mono-nums text-base font-bold text-slate-950 sm:text-lg"
               >
-                {CONTACT_INFO.phoneDisplay}
+                {contactInfo.phoneDisplay}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => handleCopy('0554094497', 'tel')}
+              onClick={() => handleCopy(contactInfo.phoneDisplay, 'tel')}
               aria-label={t.copyBtn}
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
             >
@@ -172,7 +169,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
           </div>
 
           <a
-            href={CONTACT_INFO.facebookUrl}
+            href={contactInfo.facebookUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-blue-300 hover:bg-blue-50/40"
@@ -187,7 +184,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
                   {t.fbLabel}
                 </p>
                 <p className="mt-1 text-base font-bold text-slate-950">
-                  WAIL DICO
+                  {contactInfo.brandName}
                 </p>
               </div>
             </div>
@@ -198,7 +195,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
           </a>
 
           <a
-            href={CONTACT_INFO.instagramUrl}
+            href={contactInfo.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-pink-300 hover:bg-pink-50/40"
@@ -216,7 +213,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
                   dir="ltr"
                   className="mt-1 truncate text-sm font-bold text-slate-950"
                 >
-                  {CONTACT_INFO.instagramHandle}
+                  {contactInfo.instagramHandle}
                 </p>
               </div>
             </div>
@@ -227,7 +224,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
           </a>
 
           <a
-            href={CONTACT_INFO.tiktokUrl}
+            href={contactInfo.tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-slate-400 hover:bg-slate-50"
@@ -242,7 +239,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
                   dir="ltr"
                   className="mt-1 truncate text-sm font-bold text-slate-950"
                 >
-                  {CONTACT_INFO.tiktokHandle}
+                  {contactInfo.tiktokHandle}
                 </p>
               </div>
             </div>
@@ -253,7 +250,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
           </a>
 
           <a
-            href={CONTACT_INFO.mapsUrl}
+            href={contactInfo.mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 transition-colors hover:border-red-300 hover:bg-red-50/40"
@@ -289,7 +286,7 @@ export function ContactPage({ onNavigate, lang }: ContactPageProps) {
               </h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              {t.hoursBody}
+              {overrides.hoursBody[lang] || t.hoursBody}
             </p>
           </div>
 

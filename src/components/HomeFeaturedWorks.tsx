@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, MessageCircle } from 'lucide-react';
-import { getPortfolioItems, getWhatsappUrl } from '../data/portfolioData';
+import { useSiteData } from '../context/SiteDataContext';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 
@@ -12,12 +12,20 @@ const SPOTLIGHT_ID = 'boldx-mancare-showroom';
 const FEATURED_IDS = ['fresh-wind-bottle', 'nissou-chocolaterie', 'promotor-g12'];
 
 export function HomeFeaturedWorks({ onNavigate, lang }: HomeFeaturedWorksProps) {
+  const { getPortfolioItems, getWhatsappUrl } = useSiteData();
   const t = UI_COPY[lang].homeWorks;
   const tp = UI_COPY[lang].portfolio;
   const isRtl = lang === 'ar';
   const allItems = getPortfolioItems(lang);
-  const spotlight = allItems.find((item) => item.id === SPOTLIGHT_ID);
-  const featured = allItems.filter((item) => FEATURED_IDS.includes(item.id));
+  const spotlight =
+    allItems.find((item) => item.id === SPOTLIGHT_ID) ?? allItems[0];
+  const explicitFeatured = allItems.filter((item) =>
+    FEATURED_IDS.includes(item.id),
+  );
+  const featured =
+    explicitFeatured.length > 0
+      ? explicitFeatured
+      : allItems.filter((item) => item.id !== spotlight?.id).slice(0, 3);
 
   return (
     <section className="bg-slate-50 py-16 sm:py-24">

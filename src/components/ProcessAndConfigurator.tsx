@@ -1,6 +1,6 @@
 import { CheckCircle2, MessageCircle, RotateCcw } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { CONTACT_INFO } from '../data/portfolioData';
+import { useSiteData } from '../context/SiteDataContext';
 import {
   type Language,
   PROCESS_STEPS_BY_LANG,
@@ -16,6 +16,7 @@ type ShapeOption = 'arch' | 'custom-bottle' | 'classic' | 'stepped';
 const SHAPE_KEYS: ShapeOption[] = ['arch', 'custom-bottle', 'stepped', 'classic'];
 
 export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
+  const { contactInfo } = useSiteData();
   const [brandName, setBrandName] = useState('');
   const [phone, setPhone] = useState('');
   const [productTypeIdx, setProductTypeIdx] = useState(0);
@@ -71,7 +72,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
   };
 
   const summaryText = buildWhatsAppSummary();
-  const whatsappDirectUrl = `https://wa.me/${CONTACT_INFO.whatsappRaw}?text=${encodeURIComponent(
+  const whatsappDirectUrl = `https://wa.me/${contactInfo.whatsappRaw}?text=${encodeURIComponent(
     summaryText,
   )}`;
 

@@ -15,6 +15,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'Processus & Devis sur mesure | WAIL DICO',
     faq: 'Questions fréquentes (FAQ) | WAIL DICO',
     contact: 'Contact | WAIL DICO',
+    admin: 'Administration | WAIL DICO',
   },
   ar: {
     home: 'WAIL DICO — تصميم وتصنيع حوامل العرض الإعلانية',
@@ -22,6 +23,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'مراحل العمل وطلب عرض سعر | WAIL DICO',
     faq: 'الأسئلة الشائعة | WAIL DICO',
     contact: 'تواصل معنا | WAIL DICO',
+    admin: 'لوحة الإدارة | WAIL DICO',
   },
   en: {
     home: 'WAIL DICO — Custom POS Display Stands Design & Manufacturing',
@@ -29,6 +31,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'Workflow & Custom Quote | WAIL DICO',
     faq: 'Frequently Asked Questions | WAIL DICO',
     contact: 'Contact Us | WAIL DICO',
+    admin: 'Admin Dashboard | WAIL DICO',
   },
 };
 
@@ -318,6 +321,7 @@ export const UI_COPY = {
       process: 'Processus',
       faq: 'FAQ',
       contact: 'Contact',
+      admin: 'Admin',
       cta: 'Demander un devis',
       openMenu: 'Ouvrir le menu',
       closeMenu: 'Fermer le menu',
@@ -623,6 +627,7 @@ export const UI_COPY = {
       process: 'مراحل العمل',
       faq: 'الأسئلة الشائعة',
       contact: 'تواصل معنا',
+      admin: 'الإدارة',
       cta: 'اطلب عرض سعر',
       openMenu: 'فتح القائمة',
       closeMenu: 'إغلاق القائمة',
@@ -927,6 +932,7 @@ export const UI_COPY = {
       process: 'Process',
       faq: 'FAQ',
       contact: 'Contact',
+      admin: 'Admin',
       cta: 'Request Quote',
       openMenu: 'Open menu',
       closeMenu: 'Close menu',
