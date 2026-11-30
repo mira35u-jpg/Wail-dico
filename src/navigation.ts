@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'works' | 'process' | 'faq' | 'contact' | 'admin';
+export type PageId = 'home' | 'works' | 'process' | 'faq' | 'contact';
 
 export const PAGE_HASHES: Record<PageId, string> = {
   home: '#/',
@@ -6,7 +6,6 @@ export const PAGE_HASHES: Record<PageId, string> = {
   process: '#/process',
   faq: '#/faq',
   contact: '#/contact',
-  admin: '#/admin',
 };
 
 export function parsePageFromHash(hash: string): PageId {
@@ -23,8 +22,6 @@ export function parsePageFromHash(hash: string): PageId {
       return 'faq';
     case 'contact':
       return 'contact';
-    case 'admin':
-      return 'admin';
     default:
       return 'home';
   }

@@ -11,8 +11,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSiteData } from '../context/SiteDataContext';
 import {
+  CONTACT_INFO,
+  getPortfolioItems,
+  getPortfolioVideos,
   type PortfolioCategory,
   type PortfolioItem,
 } from '../data/portfolioData';
@@ -35,7 +37,6 @@ export function PortfolioSection({ lang }: PortfolioSectionProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
-  const { contactInfo, getPortfolioItems, getPortfolioVideos } = useSiteData();
   const t = UI_COPY[lang].portfolio;
   const isRtl = lang === 'ar';
   const items = getPortfolioItems(lang);
@@ -123,12 +124,12 @@ export function PortfolioSection({ lang }: PortfolioSectionProps) {
 
   const buildWhatsAppLink = (item: PortfolioItem) => {
     const message = t.waTemplate(item.title, item.dimensions);
-    return `https://wa.me/${contactInfo.whatsappRaw}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${CONTACT_INFO.whatsappRaw}?text=${encodeURIComponent(message)}`;
   };
 
   const buildVideoWhatsAppLink = (title: string) => {
     const message = t.waVideoTemplate(title);
-    return `https://wa.me/${contactInfo.whatsappRaw}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${CONTACT_INFO.whatsappRaw}?text=${encodeURIComponent(message)}`;
   };
 
   return (
@@ -489,7 +490,7 @@ export function PortfolioSection({ lang }: PortfolioSectionProps) {
               </p>
             </div>
             <a
-              href={contactInfo.tiktokUrl}
+              href={CONTACT_INFO.tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg border border-slate-900 bg-slate-950 px-4 py-2 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800"

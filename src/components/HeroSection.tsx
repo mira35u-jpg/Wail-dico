@@ -1,6 +1,10 @@
 import { ArrowLeft, ArrowRight, MessageCircle, Phone } from 'lucide-react';
 import { useState } from 'react';
-import { useSiteData } from '../context/SiteDataContext';
+import {
+  CONTACT_INFO,
+  getLocationLabel,
+  getWhatsappUrl,
+} from '../data/portfolioData';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 
@@ -11,16 +15,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ onNavigate, lang }: HeroSectionProps) {
   const [heroImgError, setHeroImgError] = useState(false);
-  const { contactInfo, getLocationLabel, getWhatsappUrl, overrides } =
-    useSiteData();
-  const baseT = UI_COPY[lang].hero;
-  const heroOverride = overrides.hero[lang];
-  const t = {
-    ...baseT,
-    kicker: heroOverride?.kicker || baseT.kicker,
-    title: heroOverride?.title || baseT.title,
-    subtitle: heroOverride?.subtitle || baseT.subtitle,
-  };
+  const t = UI_COPY[lang].hero;
   const isRtl = lang === 'ar';
 
   return (
@@ -32,8 +27,8 @@ export function HeroSection({ onNavigate, lang }: HeroSectionProps) {
       <div className="absolute inset-0 -z-10">
         {!heroImgError ? (
           <img
-            src={contactInfo.heroSrc}
-            alt={`${contactInfo.brandName} — Conception 3D, découpe CNC et fabrication de présentoirs`}
+            src={CONTACT_INFO.heroSrc}
+            alt="WAIL DICO — Conception 3D, découpe CNC et fabrication de présentoirs"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgError(true)}
             className="h-full w-full object-cover object-center"
@@ -111,13 +106,13 @@ export function HeroSection({ onNavigate, lang }: HeroSectionProps) {
 
           <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-slate-300">
             <a
-              href={contactInfo.phoneHref}
+              href={CONTACT_INFO.phoneHref}
               className="inline-flex items-center gap-2 font-semibold text-white transition-colors hover:text-red-400"
             >
               <Phone className="h-4 w-4 text-red-500" aria-hidden="true" />
               <span>{t.directCall}</span>
               <span dir="ltr" className="font-mono-nums">
-                {contactInfo.phoneDisplay}
+                {CONTACT_INFO.phoneDisplay}
               </span>
             </a>
             <span aria-hidden="true" className="hidden text-slate-600 sm:inline">

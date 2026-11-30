@@ -1,6 +1,6 @@
-import { Globe, Lock, Menu, MessageCircle, X } from 'lucide-react';
+import { Globe, Menu, MessageCircle, X } from 'lucide-react';
 import { useState } from 'react';
-import { useSiteData } from '../context/SiteDataContext';
+import { CONTACT_INFO } from '../data/portfolioData';
 import {
   LANGUAGE_OPTIONS,
   type Language,
@@ -23,7 +23,6 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoError, setLogoError] = useState(false);
-  const { contactInfo } = useSiteData();
 
   const t = UI_COPY[lang].nav;
 
@@ -54,8 +53,8 @@ export function Navbar({
         >
           {!logoError ? (
             <img
-              src={contactInfo.logoSrc}
-              alt={`Logo ${contactInfo.brandName}`}
+              src={CONTACT_INFO.logoSrc}
+              alt="Logo WAIL DICO"
               referrerPolicy="no-referrer"
               onError={() => setLogoError(true)}
               className="h-9 w-9 shrink-0 rounded-md border border-slate-200 bg-white object-cover sm:h-10 sm:w-10"
@@ -66,7 +65,7 @@ export function Navbar({
             </span>
           )}
           <span className="font-display text-lg font-extrabold tracking-tight text-slate-950 whitespace-nowrap shrink-0 sm:text-xl">
-            {contactInfo.brandName}
+            {CONTACT_INFO.brandName}
           </span>
         </a>
 
@@ -143,23 +142,6 @@ export function Navbar({
             <span>{t.cta}</span>
           </a>
 
-          <a
-            href={PAGE_HASHES.admin}
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('admin');
-            }}
-            aria-label={t.admin}
-            title={t.admin}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-red-600 ${
-              currentPage === 'admin'
-                ? 'border-red-600 bg-red-50 text-red-600'
-                : 'border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <Lock className="h-4 w-4" aria-hidden="true" />
-          </a>
-
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -207,17 +189,6 @@ export function Navbar({
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>{t.cta}</span>
-            </a>
-            <a
-              href={PAGE_HASHES.admin}
-              onClick={(e) => {
-                e.preventDefault();
-                handleNavClick('admin');
-              }}
-              className="mt-1 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-            >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>{t.admin}</span>
             </a>
           </nav>
         </div>

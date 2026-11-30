@@ -10,7 +10,7 @@ import {
 } from '@vis.gl/react-google-maps';
 import { ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { useSiteData } from '../context/SiteDataContext';
+import { CONTACT_INFO, getLocationLabel } from '../data/portfolioData';
 import { type Language, UI_COPY } from '../i18n/translations';
 
 interface WorkshopMapProps {
@@ -20,7 +20,6 @@ interface WorkshopMapProps {
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
 
 function MapFallback({ lang }: WorkshopMapProps) {
-  const { contactInfo, getLocationLabel } = useSiteData();
   const t = UI_COPY[lang].contact;
   const locationLabel = getLocationLabel(lang);
 
@@ -30,14 +29,14 @@ function MapFallback({ lang }: WorkshopMapProps) {
         <MapPin className="h-6 w-6" aria-hidden="true" />
       </div>
       <h3 className="mt-4 font-display text-lg font-bold text-slate-950">
-        {contactInfo.brandName} — {locationLabel}
+        {CONTACT_INFO.brandName} — {locationLabel}
       </h3>
       <p className="mt-1.5 max-w-md text-sm text-slate-600">{t.mapErrorTitle}</p>
       <p dir="ltr" className="mt-2 font-mono-nums text-xs font-medium text-slate-500">
-        {contactInfo.locationCoords.lat.toFixed(6)}, {contactInfo.locationCoords.lng.toFixed(6)}
+        {CONTACT_INFO.locationCoords.lat.toFixed(6)}, {CONTACT_INFO.locationCoords.lng.toFixed(6)}
       </p>
       <a
-        href={contactInfo.mapsUrl}
+        href={CONTACT_INFO.mapsUrl}
         target="_blank"
         rel="noopener noreferrer"
         className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700"
@@ -51,7 +50,6 @@ function MapFallback({ lang }: WorkshopMapProps) {
 }
 
 function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
-  const { contactInfo, getLocationLabel } = useSiteData();
   const status = useApiLoadingStatus();
   const [markerRef, marker] = useAdvancedMarkerRef();
   const [infoWindowOpen, setInfoWindowOpen] = useState(true);
@@ -79,9 +77,8 @@ function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
       )}
 
       <GoogleMap
-        key={`${contactInfo.locationCoords.lat},${contactInfo.locationCoords.lng}`}
         mapId="DEMO_MAP_ID"
-        defaultCenter={contactInfo.locationCoords}
+        defaultCenter={CONTACT_INFO.locationCoords}
         defaultZoom={15}
         gestureHandling="cooperative"
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -89,10 +86,10 @@ function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
       >
         <AdvancedMarker
           ref={markerRef}
-          position={contactInfo.locationCoords}
+          position={CONTACT_INFO.locationCoords}
           clickable
           onClick={handleMarkerClick}
-          title={`${contactInfo.brandName} — ${locationLabel}`}
+          title={`${CONTACT_INFO.brandName} — ${locationLabel}`}
         >
           <Pin
             background="#DC2626"
@@ -113,7 +110,7 @@ function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
               className="p-1 text-slate-900"
             >
               <p className="font-display text-sm font-extrabold text-slate-950">
-                {contactInfo.brandName}
+                {CONTACT_INFO.brandName}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-red-600">
                 {locationLabel}
@@ -122,7 +119,7 @@ function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
                 {t.mapInfoDesc}
               </p>
               <a
-                href={contactInfo.mapsUrl}
+                href={CONTACT_INFO.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700"
@@ -140,7 +137,6 @@ function WorkshopMapCanvas({ lang }: WorkshopMapProps) {
 }
 
 export function WorkshopMap({ lang }: WorkshopMapProps) {
-  const { contactInfo, getLocationLabel } = useSiteData();
   const t = UI_COPY[lang].contact;
   const locationLabel = getLocationLabel(lang);
 
@@ -162,7 +158,7 @@ export function WorkshopMap({ lang }: WorkshopMapProps) {
         </div>
 
         <a
-          href={contactInfo.mapsUrl}
+          href={CONTACT_INFO.mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
@@ -174,7 +170,7 @@ export function WorkshopMap({ lang }: WorkshopMapProps) {
       </div>
 
       <div
-        aria-label={`${contactInfo.brandName} — ${locationLabel}`}
+        aria-label={`${CONTACT_INFO.brandName} — ${locationLabel}`}
         className="h-[360px] w-full bg-slate-100 sm:h-[420px]"
       >
         {MAPS_API_KEY ? (

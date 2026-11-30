@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, MessageCircle } from 'lucide-react';
-import { useSiteData } from '../context/SiteDataContext';
+import { getPortfolioItems, getWhatsappUrl } from '../data/portfolioData';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 
@@ -12,7 +12,6 @@ const SPOTLIGHT_ID = 'boldx-mancare-showroom';
 const FEATURED_IDS = ['fresh-wind-bottle', 'nissou-chocolaterie', 'promotor-g12'];
 
 export function HomeFeaturedWorks({ onNavigate, lang }: HomeFeaturedWorksProps) {
-  const { getPortfolioItems, getWhatsappUrl } = useSiteData();
   const t = UI_COPY[lang].homeWorks;
   const tp = UI_COPY[lang].portfolio;
   const isRtl = lang === 'ar';
