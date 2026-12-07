@@ -2,14 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { BenefitsBento } from './components/BenefitsBento';
 import { ContactFooter } from './components/ContactFooter';
 import { ContactPage } from './components/ContactPage';
+import { ExpressiveScrollShowcase } from './components/ExpressiveScrollShowcase';
 import { FaqAccordion } from './components/FaqAccordion';
-import { HeroSection } from './components/HeroSection';
-import { HomeFeaturedWorks } from './components/HomeFeaturedWorks';
+import { HomeCollectionIndex } from './components/HomeCollectionIndex';
 import { HomePagesDirectory } from './components/HomePagesDirectory';
 import { Navbar } from './components/Navbar';
 import { PortfolioSection } from './components/PortfolioSection';
 import { ProcessAndConfigurator } from './components/ProcessAndConfigurator';
 import { Testimonials } from './components/Testimonials';
+import { SiteDataProvider } from './context/SiteDataContext';
+import type { PortfolioCategory } from './data/portfolioData';
 import { type Language, PAGE_TITLES } from './i18n/translations';
 import { PAGE_HASHES, type PageId, parsePageFromHash } from './navigation';
 
@@ -24,9 +26,15 @@ function getInitialLanguage(): Language {
   return 'fr';
 }
 
-export default function App() {
+function getInitialPage(): PageId {
+  if (typeof window === 'undefined') return 'home';
+  return parsePageFromHash(window.location.hash);
+}
+
+function AppShell() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
-  const [currentPage, setCurrentPage] = useState<PageId>('home');
+  const [currentPage, setCurrentPage] = useState<PageId>(getInitialPage);
+  const [workCategory, setWorkCategory] = useState<'all' | PortfolioCategory>('all');
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const handleLanguageChange = useCallback((nextLang: Language) => {
@@ -36,7 +44,10 @@ export default function App() {
     }
   }, []);
 
-  const navigate = useCallback((page: PageId) => {
+  const navigate = useCallback((page: PageId, category?: PortfolioCategory) => {
+    if (page === 'works') {
+      setWorkCategory(category ?? 'all');
+    }
     setCurrentPage(page);
     const targetHash = PAGE_HASHES[page];
     if (typeof window !== 'undefined') {
@@ -48,7 +59,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash !== PAGE_HASHES.home) {
+    if (typeof window !== 'undefined' && !window.location.hash) {
       window.history.replaceState(null, '', PAGE_HASHES.home);
     }
   }, []);
@@ -75,11 +86,11 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#070709] text-[#F5F3EE]">
       {quotaExceeded && (
         <div
           dir="ltr"
-          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
+          className="sticky top-0 z-50 border-b border-amber-500/30 bg-amber-950/90 px-4 py-2.5 text-center text-xs text-amber-100 shadow-sm md:text-sm"
         >
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
@@ -87,7 +98,7 @@ export default function App() {
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="font-semibold text-amber-300 underline hover:text-amber-200"
             >
               maps developer site
             </a>{' '}
@@ -106,15 +117,21 @@ export default function App() {
       <main className="flex-1">
         {currentPage === 'home' && (
           <>
-            <HeroSection onNavigate={navigate} lang={lang} />
+            <ExpressiveScrollShowcase onNavigate={navigate} lang={lang} />
+            <HomeCollectionIndex onNavigate={navigate} lang={lang} />
             <BenefitsBento onNavigate={navigate} lang={lang} />
-            <HomeFeaturedWorks onNavigate={navigate} lang={lang} />
             <Testimonials onNavigate={navigate} lang={lang} />
             <HomePagesDirectory onNavigate={navigate} lang={lang} />
           </>
         )}
 
-        {currentPage === 'works' && <PortfolioSection lang={lang} />}
+        {currentPage === 'works' && (
+          <PortfolioSection
+            lang={lang}
+            initialCategory={workCategory}
+            onCategoryChange={setWorkCategory}
+          />
+        )}
 
         {currentPage === 'process' && <ProcessAndConfigurator lang={lang} />}
 
@@ -131,5 +148,13 @@ export default function App() {
         lang={lang}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <SiteDataProvider>
+      <AppShell />
+    </SiteDataProvider>
   );
 }

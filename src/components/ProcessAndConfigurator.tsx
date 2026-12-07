@@ -1,6 +1,6 @@
 import { CheckCircle2, MessageCircle, RotateCcw } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { CONTACT_INFO } from '../data/portfolioData';
+import { useSiteData } from '../context/SiteDataContext';
 import {
   type Language,
   PROCESS_STEPS_BY_LANG,
@@ -16,6 +16,7 @@ type ShapeOption = 'arch' | 'custom-bottle' | 'classic' | 'stepped';
 const SHAPE_KEYS: ShapeOption[] = ['arch', 'custom-bottle', 'stepped', 'classic'];
 
 export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
+  const { contact } = useSiteData();
   const [brandName, setBrandName] = useState('');
   const [phone, setPhone] = useState('');
   const [productTypeIdx, setProductTypeIdx] = useState(0);
@@ -50,9 +51,11 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const digitsOnly = phone.replace(/\D/g, '');
+    const cleanBrand = brandName.trim();
+    const cleanPhone = phone.trim();
+    const digitsOnly = cleanPhone.replace(/\D/g, '');
 
-    if (!brandName.trim()) {
+    if (!cleanBrand) {
       setErrorMsg(t.errBrand);
       return;
     }
@@ -71,23 +74,25 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
   };
 
   const summaryText = buildWhatsAppSummary();
-  const whatsappDirectUrl = `https://wa.me/${CONTACT_INFO.whatsappRaw}?text=${encodeURIComponent(
+  const whatsappDirectUrl = `https://wa.me/${contact.whatsappRaw}?text=${encodeURIComponent(
     summaryText,
   )}`;
 
   return (
-    <section id="process" className="bg-slate-950 py-16 text-white sm:py-24">
+    <section id="process" className="bg-[#070709] py-16 text-[#F5F3EE] sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Part 1: 3-Step Workflow */}
         <div className="max-w-2xl">
-          <p className="text-sm font-bold text-red-400">{t.kicker}</p>
+          <p className="text-xs font-bold tracking-wider text-amber-400 uppercase">
+            {t.kicker}
+          </p>
           <h1
-            className="mt-2 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl"
+            className="font-editorial mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl"
             style={{ textWrap: 'balance' }}
           >
             {t.title}
           </h1>
-          <p className="mt-3 text-base leading-relaxed text-slate-300">
+          <p className="mt-3 text-base leading-relaxed text-zinc-400">
             {t.subtitle}
           </p>
         </div>
@@ -96,16 +101,16 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
           {steps.map((step) => (
             <div
               key={step.number}
-              className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/80 p-6 sm:p-7"
+              className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#101015] p-6 sm:p-7"
             >
               <div>
-                <span className="font-mono-nums text-2xl font-bold text-red-500">
+                <span className="font-mono-nums text-2xl font-bold text-amber-400">
                   {step.number}
                 </span>
-                <h2 className="mt-4 font-display text-xl font-bold text-white">
+                <h2 className="font-editorial mt-4 text-2xl font-semibold text-white">
                   {step.title}
                 </h2>
-                <p className="mt-2.5 text-sm leading-relaxed text-slate-300 sm:text-base">
+                <p className="mt-2.5 text-sm leading-relaxed text-zinc-300 sm:text-base">
                   {step.description}
                 </p>
               </div>
@@ -116,22 +121,22 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
         {/* Part 2: Interactive Display Stand Spec Configurator */}
         <div
           id="quote-builder"
-          className="mt-14 overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
+          className="mt-14 overflow-hidden rounded-xl border border-white/10 bg-[#101015]"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
             {/* Live Interactive Schematic Preview */}
-            <div className="flex flex-col justify-between border-b border-slate-800 bg-slate-950/60 p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-e">
+            <div className="flex flex-col justify-between border-b border-white/10 bg-[#0B0B0F] p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-e">
               <div>
-                <p className="text-xs font-bold text-red-400">
+                <p className="text-xs font-bold tracking-wider text-amber-400 uppercase">
                   {t.previewKicker}
                 </p>
-                <h3 className="mt-1.5 font-display text-xl font-bold text-white">
+                <h3 className="font-editorial mt-2 text-2xl font-semibold text-white">
                   {t.previewTitle}
                 </h3>
-                <p className="mt-2 text-sm text-slate-400">{t.previewDesc}</p>
+                <p className="mt-2 text-sm text-zinc-400">{t.previewDesc}</p>
               </div>
 
-              <div className="my-6 overflow-hidden rounded-lg border border-slate-700 bg-white">
+              <div className="my-6 overflow-hidden rounded-lg border border-white/15 bg-white">
                 <DisplayBlueprintSvg
                   brandLabel={brandName.trim() || 'WAIL DICO'}
                   shelvesCount={shelvesCount}
@@ -141,9 +146,9 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                 />
               </div>
 
-              <dl className="grid grid-cols-2 gap-4 border-t border-slate-800 pt-4 text-sm">
+              <dl className="grid grid-cols-2 gap-4 border-t border-white/10 pt-4 text-sm">
                 <div>
-                  <dt className="text-xs text-slate-400">
+                  <dt className="text-xs text-zinc-400">
                     {t.productTypeLabel}
                   </dt>
                   <dd className="mt-1 font-semibold text-white">
@@ -151,8 +156,8 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-400">{t.qtyLabel}</dt>
-                  <dd className="mt-1 font-mono-nums font-semibold text-white">
+                  <dt className="text-xs text-zinc-400">{t.qtyLabel}</dt>
+                  <dd className="mt-1 font-mono-nums font-semibold text-amber-400">
                     {quantityTier}
                   </dd>
                 </div>
@@ -173,9 +178,9 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                         {t.successTitle}
                       </span>
                     </div>
-                    <p className="mt-2 text-sm text-slate-300">{t.successDesc}</p>
+                    <p className="mt-2 text-sm text-zinc-300">{t.successDesc}</p>
 
-                    <pre className="mt-5 whitespace-pre-wrap rounded-lg border border-slate-700 bg-slate-950 p-4 font-sans text-sm leading-relaxed text-slate-200">
+                    <pre className="mt-5 whitespace-pre-wrap rounded-lg border border-white/15 bg-[#070709] p-4 font-sans text-sm leading-relaxed text-zinc-200">
                       {summaryText}
                     </pre>
                   </div>
@@ -185,7 +190,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                       href={whatsappDirectUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg bg-red-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 sm:text-base"
+                      className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg bg-red-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-red-500 sm:text-base"
                     >
                       <MessageCircle
                         className="h-5 w-5 shrink-0"
@@ -197,7 +202,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+                      className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-white/15 px-4 py-3 text-sm font-semibold text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
                       <span>{t.editBtn}</span>
@@ -210,7 +215,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                     <div>
                       <label
                         htmlFor="brand-name"
-                        className="block text-sm font-semibold text-slate-200"
+                        className="block text-sm font-semibold text-zinc-200"
                       >
                         {t.brandLabel}
                       </label>
@@ -220,14 +225,14 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                         value={brandName}
                         onChange={(e) => setBrandName(e.target.value)}
                         placeholder={t.brandPlaceholder}
-                        className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-red-500 focus:outline-none"
+                        className="mt-2 w-full rounded-lg border border-white/15 bg-[#070709] px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="phone-number"
-                        className="block text-sm font-semibold text-slate-200"
+                        className="block text-sm font-semibold text-zinc-200"
                       >
                         {t.phoneLabel}
                       </label>
@@ -238,7 +243,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="0560 00 00 00"
-                        className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-2.5 text-start font-mono-nums text-sm text-white placeholder:text-slate-500 focus:border-red-500 focus:outline-none"
+                        className="mt-2 w-full rounded-lg border border-white/15 bg-[#070709] px-4 py-2.5 text-start font-mono-nums text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -246,7 +251,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                   <div>
                     <label
                       htmlFor="product-type"
-                      className="block text-sm font-semibold text-slate-200"
+                      className="block text-sm font-semibold text-zinc-200"
                     >
                       {t.categoryLabel}
                     </label>
@@ -254,7 +259,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                       id="product-type"
                       value={productTypeIdx}
                       onChange={(e) => setProductTypeIdx(Number(e.target.value))}
-                      className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
+                      className="mt-2 w-full rounded-lg border border-white/15 bg-[#070709] px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
                     >
                       {t.productTypes.map((typeLabel, idx) => (
                         <option key={idx} value={idx}>
@@ -265,7 +270,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                   </div>
 
                   <div>
-                    <span className="block text-sm font-semibold text-slate-200">
+                    <span className="block text-sm font-semibold text-zinc-200">
                       {t.shapeLabel}
                     </span>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -276,8 +281,8 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                           onClick={() => setShapeStyle(key)}
                           className={`min-h-11 rounded-lg border px-3.5 py-2 text-start text-sm font-medium transition-colors ${
                             shapeStyle === key
-                              ? 'border-red-500 bg-red-600/20 text-white'
-                              : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600'
+                              ? 'border-amber-400 bg-amber-400/15 text-amber-300'
+                              : 'border-white/10 bg-[#070709] text-zinc-300 hover:border-white/25'
                           }`}
                         >
                           {t.shapes[key]}
@@ -288,7 +293,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <span className="block text-sm font-semibold text-slate-200">
+                      <span className="block text-sm font-semibold text-zinc-200">
                         {t.shelvesLabel}
                       </span>
                       <div className="mt-2 flex items-center gap-2">
@@ -299,8 +304,8 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                             onClick={() => setShelvesCount(count)}
                             className={`min-h-10 flex-1 rounded-lg border px-3 py-2 font-mono-nums text-sm font-bold transition-colors ${
                               shelvesCount === count
-                                ? 'border-red-500 bg-red-600 text-white'
-                                : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600'
+                                ? 'border-amber-400 bg-amber-400 text-black'
+                                : 'border-white/10 bg-[#070709] text-zinc-300 hover:border-white/25'
                             }`}
                           >
                             {count} {t.shelvesUnit}
@@ -310,7 +315,7 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                     </div>
 
                     <div>
-                      <span className="block text-sm font-semibold text-slate-200">
+                      <span className="block text-sm font-semibold text-zinc-200">
                         {t.qtyTitle}
                       </span>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -321,8 +326,8 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                             onClick={() => setQuantityIdx(idx)}
                             className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                               quantityIdx === idx
-                                ? 'border-red-500 bg-red-600 text-white'
-                                : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600'
+                                ? 'border-amber-400 bg-amber-400 text-black'
+                                : 'border-white/10 bg-[#070709] text-zinc-300 hover:border-white/25'
                             }`}
                           >
                             {tierLabel}
@@ -341,11 +346,11 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
                     </p>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-5">
-                    <p className="text-xs text-slate-400">{t.helperNote}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+                    <p className="text-xs text-zinc-400">{t.helperNote}</p>
                     <button
                       type="submit"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-red-500 sm:text-base"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-amber-400 sm:text-base"
                     >
                       <span>{t.submitBtn}</span>
                     </button>

@@ -1,6 +1,12 @@
-import { Facebook, Instagram, MapPin, MessageCircle, Phone } from 'lucide-react';
+import {
+  Facebook,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  Phone,
+} from 'lucide-react';
 import { useState } from 'react';
-import { CONTACT_INFO, getWhatsappUrl } from '../data/portfolioData';
+import { useSiteData } from '../context/SiteDataContext';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
 import { TikTokIcon } from './TikTokIcon';
@@ -17,6 +23,7 @@ export function ContactFooter({
   lang,
 }: ContactFooterProps) {
   const [logoError, setLogoError] = useState(false);
+  const { contact, buildWhatsappUrl } = useSiteData();
 
   const navCopy = UI_COPY[lang].nav;
   const footerCopy = UI_COPY[lang].footer;
@@ -30,72 +37,72 @@ export function ContactFooter({
   ];
 
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-white/10 bg-[#070709] text-[#F5F3EE]">
       {currentPage !== 'contact' && (
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-slate-200 bg-slate-50 p-6 sm:p-8 lg:flex-row lg:items-center">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-white/10 bg-[#101015] p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <h2 className="font-display text-xl font-extrabold text-slate-950 sm:text-2xl">
+              <h2 className="font-editorial text-2xl font-semibold text-white sm:text-3xl">
                 {footerCopy.ctaTitle}
               </h2>
-              <p className="mt-2 text-sm text-slate-600 sm:text-base">
+              <p className="mt-2 text-sm text-zinc-400 sm:text-base">
                 {footerCopy.ctaBody}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <a
-                href={getWhatsappUrl(lang)}
+                href={buildWhatsappUrl(lang)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-red-700"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-red-500"
               >
                 <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{footerCopy.waDirect}</span>
               </a>
               <a
-                href={CONTACT_INFO.facebookUrl}
+                href={contact.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-700 bg-blue-600 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-blue-700"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-600/20 px-4 py-2.5 text-sm font-bold text-blue-200 whitespace-nowrap shrink-0 transition-colors hover:bg-blue-600/35"
               >
                 <Facebook className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{footerCopy.fbDirect}</span>
               </a>
               <a
-                href={CONTACT_INFO.instagramUrl}
+                href={contact.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-pink-700 bg-pink-600 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-pink-700"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-pink-500/40 bg-pink-600/20 px-4 py-2.5 text-sm font-bold text-pink-200 whitespace-nowrap shrink-0 transition-colors hover:bg-pink-600/35"
               >
                 <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{footerCopy.igDirect}</span>
               </a>
               <a
-                href={CONTACT_INFO.tiktokUrl}
+                href={contact.tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-900 bg-slate-950 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-white/10"
               >
                 <TikTokIcon className="h-4 w-4 shrink-0" />
                 <span>{footerCopy.tiktokDirect}</span>
               </a>
               <a
-                href={CONTACT_INFO.mapsUrl}
+                href={contact.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors hover:border-red-300 hover:bg-red-50/40"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-sm font-bold text-amber-300 whitespace-nowrap shrink-0 transition-colors hover:bg-amber-500/20"
               >
-                <MapPin className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                <MapPin className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
                 <span>{footerCopy.mapDirect}</span>
               </a>
               <a
-                href={CONTACT_INFO.phoneHref}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-100"
+                href={contact.phoneHref}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-bold text-zinc-100 whitespace-nowrap shrink-0 transition-colors hover:bg-white/10"
               >
                 <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span dir="ltr" className="font-mono-nums">
-                  {CONTACT_INFO.phoneDisplay}
+                  {contact.phoneDisplay}
                 </span>
               </a>
             </div>
@@ -104,26 +111,26 @@ export function ContactFooter({
       )}
 
       {/* Quiet Footer Bar */}
-      <div className="border-t border-slate-200 bg-slate-50">
+      <div className="border-t border-white/10 bg-[#050507]">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center sm:flex-row sm:px-6 sm:text-start lg:px-8">
           <div className="flex items-center gap-3">
             {!logoError && (
               <img
-                src={CONTACT_INFO.logoSrc}
-                alt="WAIL DICO"
+                src={contact.logoSrc}
+                alt={contact.brandName}
                 referrerPolicy="no-referrer"
                 onError={() => setLogoError(true)}
-                className="h-8 w-8 rounded border border-slate-200 bg-white object-cover"
+                className="h-8 w-8 rounded border border-white/15 bg-black object-cover"
               />
             )}
-            <p className="text-xs font-medium text-slate-600 sm:text-sm">
+            <p className="text-xs font-medium text-zinc-400 sm:text-sm">
               © {new Date().getFullYear()} {footerCopy.copyright}
             </p>
           </div>
 
           <nav
             aria-label="Footer navigation"
-            className="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold text-slate-600 sm:text-sm"
+            className="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold text-zinc-400 sm:text-sm"
           >
             {footerLinks.map((link) => (
               <a
@@ -135,49 +142,49 @@ export function ContactFooter({
                 }}
                 className={
                   currentPage === link.page
-                    ? 'text-red-600'
-                    : 'hover:text-slate-950'
+                    ? 'text-amber-400'
+                    : 'transition-colors hover:text-white'
                 }
               >
                 {link.label}
               </a>
             ))}
             <a
-              href={CONTACT_INFO.facebookUrl}
+              href={contact.facebookUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook WAIL DICO"
-              className="inline-flex items-center gap-1.5 text-blue-600 transition-colors hover:text-blue-700"
+              className="inline-flex items-center gap-1.5 text-blue-400 transition-colors hover:text-blue-300"
             >
               <Facebook className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{footerCopy.fbDirect}</span>
             </a>
             <a
-              href={CONTACT_INFO.instagramUrl}
+              href={contact.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram WAIL DICO"
-              className="inline-flex items-center gap-1.5 text-pink-600 transition-colors hover:text-pink-700"
+              className="inline-flex items-center gap-1.5 text-pink-400 transition-colors hover:text-pink-300"
             >
               <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{footerCopy.igDirect}</span>
             </a>
             <a
-              href={CONTACT_INFO.tiktokUrl}
+              href={contact.tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok WAIL DICO"
-              className="inline-flex items-center gap-1.5 text-slate-900 transition-colors hover:text-red-600"
+              className="inline-flex items-center gap-1.5 text-zinc-200 transition-colors hover:text-amber-400"
             >
               <TikTokIcon className="h-4 w-4 shrink-0" />
               <span>{footerCopy.tiktokDirect}</span>
             </a>
             <a
-              href={CONTACT_INFO.mapsUrl}
+              href={contact.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Google Maps WAIL DICO"
-              className="inline-flex items-center gap-1.5 text-red-600 transition-colors hover:text-red-700"
+              className="inline-flex items-center gap-1.5 text-amber-400 transition-colors hover:text-amber-300"
             >
               <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{footerCopy.mapDirect}</span>
