@@ -1,6 +1,7 @@
 import {
   Facebook,
   Instagram,
+  Lock,
   MapPin,
   MessageCircle,
   Phone,
@@ -23,7 +24,7 @@ export function ContactFooter({
   lang,
 }: ContactFooterProps) {
   const [logoError, setLogoError] = useState(false);
-  const { contact, buildWhatsappUrl } = useSiteData();
+  const { contact, buildWhatsappUrl, trackWhatsappClick } = useSiteData();
 
   const navCopy = UI_COPY[lang].nav;
   const footerCopy = UI_COPY[lang].footer;
@@ -36,9 +37,11 @@ export function ContactFooter({
     { page: 'contact', label: navCopy.contact },
   ];
 
+  const adminLabel = lang === 'ar' ? 'الإدارة' : lang === 'fr' ? 'Admin' : 'Admin';
+
   return (
     <footer className="border-t border-white/10 bg-[#070709] text-[#F5F3EE]">
-      {currentPage !== 'contact' && (
+      {currentPage !== 'contact' && currentPage !== 'admin' && (
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-white/10 bg-[#101015] p-6 sm:p-8 lg:flex-row lg:items-center">
             <div className="max-w-xl">
@@ -53,6 +56,7 @@ export function ContactFooter({
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <a
                 href={buildWhatsappUrl(lang)}
+                onClick={trackWhatsappClick}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-red-500"
@@ -118,6 +122,8 @@ export function ContactFooter({
               <img
                 src={contact.logoSrc}
                 alt={contact.brandName}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setLogoError(true)}
                 className="h-8 w-8 rounded border border-white/15 bg-black object-cover"
@@ -188,6 +194,22 @@ export function ContactFooter({
             >
               <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{footerCopy.mapDirect}</span>
+            </a>
+            <a
+              href={PAGE_HASHES.admin}
+              aria-label={adminLabel}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('admin');
+              }}
+              className={`inline-flex items-center gap-1.5 transition-colors ${
+                currentPage === 'admin'
+                  ? 'text-amber-400'
+                  : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{adminLabel}</span>
             </a>
           </nav>
         </div>

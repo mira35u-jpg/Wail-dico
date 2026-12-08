@@ -15,6 +15,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'Processus & Devis sur mesure | WAIL DICO',
     faq: 'Questions fréquentes (FAQ) | WAIL DICO',
     contact: 'Contact | WAIL DICO',
+    admin: 'Administration | WAIL DICO',
   },
   ar: {
     home: 'WAIL DICO — تصميم وتصنيع حوامل العرض الإعلانية',
@@ -22,6 +23,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'مراحل العمل وطلب عرض سعر | WAIL DICO',
     faq: 'الأسئلة الشائعة | WAIL DICO',
     contact: 'تواصل معنا | WAIL DICO',
+    admin: 'لوحة الإدارة | WAIL DICO',
   },
   en: {
     home: 'WAIL DICO — Custom POS Display Stands Design & Manufacturing',
@@ -29,6 +31,7 @@ export const PAGE_TITLES: Record<Language, Record<PageId, string>> = {
     process: 'Workflow & Custom Quote | WAIL DICO',
     faq: 'Frequently Asked Questions | WAIL DICO',
     contact: 'Contact Us | WAIL DICO',
+    admin: 'Admin Console | WAIL DICO',
   },
 };
 

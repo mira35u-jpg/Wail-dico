@@ -66,6 +66,24 @@ export function ProcessAndConfigurator({ lang }: ProcessAndConfiguratorProps) {
 
     setErrorMsg('');
     setIsSubmitted(true);
+
+    try {
+      void fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brandName: cleanBrand,
+          phone: cleanPhone,
+          productType,
+          shapeStyle: selectedShapeLabel,
+          shelvesCount,
+          quantityTier,
+          lang,
+        }),
+      });
+    } catch {
+      // Non-blocking: customer still sees WhatsApp summary immediately
+    }
   };
 
   const handleReset = () => {

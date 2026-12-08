@@ -286,6 +286,7 @@ export function HomeCollectionIndex({
                     src={item.imageSrc}
                     alt={item.title}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
                   />
@@ -339,6 +340,7 @@ export function HomeCollectionIndex({
                     src={card.imageSrc}
                     alt={card.label}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
                   />

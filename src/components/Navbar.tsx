@@ -41,7 +41,7 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#070709]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#070709]/98">
       <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
@@ -56,6 +56,7 @@ export function Navbar({
             <img
               src={contact.logoSrc}
               alt="Logo WAIL DICO"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setLogoError(true)}
               className="h-9 w-9 shrink-0 rounded-md border border-white/15 bg-black object-cover sm:h-10 sm:w-10"

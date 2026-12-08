@@ -29,6 +29,14 @@ interface PortfolioSectionProps {
 type CategoryFilter = 'all' | PortfolioCategory;
 type ViewMode = 'grid' | 'carousel' | 'videos';
 
+const PAGE_SIZE = 12;
+
+const LOAD_MORE_LABEL: Record<Language, string> = {
+  ar: 'عرض المزيد من الأعمال',
+  fr: 'Afficher plus de réalisations',
+  en: 'Load more works',
+};
+
 export function PortfolioSection({
   lang,
   initialCategory = 'all',
@@ -37,6 +45,7 @@ export function PortfolioSection({
   const [activeCategory, setActiveCategory] =
     useState<CategoryFilter>(initialCategory);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -44,10 +53,12 @@ export function PortfolioSection({
 
   useEffect(() => {
     setActiveCategory(initialCategory);
+    setVisibleCount(PAGE_SIZE);
   }, [initialCategory]);
 
   const handleSelectCategory = (cat: CategoryFilter) => {
     setActiveCategory(cat);
+    setVisibleCount(PAGE_SIZE);
     onCategoryChange?.(cat);
   };
 
@@ -89,6 +100,9 @@ export function PortfolioSection({
     activeCategory === 'all'
       ? items
       : items.filter((item) => item.category === activeCategory);
+
+  const visibleGridItems = filteredItems.slice(0, visibleCount);
+  const hasMoreGridItems = visibleCount < filteredItems.length;
 
   const safeCarouselIndex =
     filteredItems.length > 0 ? carouselIndex % filteredItems.length : 0;
@@ -243,34 +257,36 @@ export function PortfolioSection({
           </div>
         )}
 
-        {/* Mode 1: Grid Showcase */}
+        {/* Mode 1: Grid Showcase (paginated to keep mobile decoder RAM low) */}
         {viewMode === 'grid' && (
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredItems.map((item) => {
-              const hasImgError = Boolean(imgErrors[item.id]);
-              return (
-                <article
-                  key={item.id}
-                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#101015] transition-colors duration-150 hover:border-amber-400/40"
-                >
-                  <div>
-                    <div
-                      className={`relative w-full overflow-hidden border-b border-white/10 bg-black ${
-                        activeCategory === 'facades' || activeCategory === 'exhibitions'
-                          ? 'aspect-[4/3]'
-                          : 'aspect-[3/4]'
-                      }`}
-                    >
-                      {!hasImgError ? (
-                        <img
-                          src={item.imageSrc}
-                          alt={item.title}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() => markImgError(item.id)}
-                          className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
-                        />
-                      ) : (
+          <>
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleGridItems.map((item) => {
+                const hasImgError = Boolean(imgErrors[item.id]);
+                return (
+                  <article
+                    key={item.id}
+                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#101015] transition-colors duration-150 hover:border-amber-400/40"
+                  >
+                    <div>
+                      <div
+                        className={`relative w-full overflow-hidden border-b border-white/10 bg-black ${
+                          activeCategory === 'facades' || activeCategory === 'exhibitions'
+                            ? 'aspect-[4/3]'
+                            : 'aspect-[3/4]'
+                        }`}
+                      >
+                        {!hasImgError ? (
+                          <img
+                            src={item.imageSrc}
+                            alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            onError={() => markImgError(item.id)}
+                            className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                        ) : (
                         <div className="flex h-full w-full items-center justify-center bg-[#0C0C10] p-4">
                           <DisplayBlueprintSvg
                             brandLabel={item.brandLabel}
@@ -329,7 +345,27 @@ export function PortfolioSection({
                 </article>
               );
             })}
-          </div>
+            </div>
+
+            {hasMoreGridItems && (
+              <div className="mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) =>
+                      Math.min(filteredItems.length, prev + PAGE_SIZE),
+                    )
+                  }
+                  className="inline-flex min-h-12 items-center gap-2.5 rounded-lg border border-amber-400/50 bg-[#101015] px-6 py-3 text-sm font-bold text-amber-300 whitespace-nowrap transition-colors hover:bg-amber-400 hover:text-black focus-visible:outline-2 focus-visible:outline-amber-400"
+                >
+                  <span>{LOAD_MORE_LABEL[lang]}</span>
+                  <span className="font-mono-nums text-xs opacity-80">
+                    ({visibleGridItems.length} / {filteredItems.length})
+                  </span>
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         {/* Mode 2: Interactive Carousel Showcase */}
@@ -341,6 +377,7 @@ export function PortfolioSection({
                   <img
                     src={activeSlide.imageSrc}
                     alt={activeSlide.title}
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => markImgError(activeSlide.id)}
                     className="max-h-[580px] w-full bg-black object-contain"
@@ -530,18 +567,11 @@ export function PortfolioSection({
                     <video
                       controls
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       poster={video.posterSrc}
                       className="max-h-[540px] w-full bg-black object-contain"
                     >
-                      <source
-                        src={
-                          video.posterSrc
-                            ? video.videoSrc
-                            : `${video.videoSrc}#t=0.1`
-                        }
-                        type="video/mp4"
-                      />
+                      <source src={video.videoSrc} type="video/mp4" />
                     </video>
                   </div>
 
@@ -598,7 +628,7 @@ export function PortfolioSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
           onClick={() => setSelectedItemId(null)}
         >
           <div
@@ -632,6 +662,7 @@ export function PortfolioSection({
                 <img
                   src={selectedItem.imageSrc}
                   alt={selectedItem.title}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => markImgError(selectedItem.id)}
                   className="max-h-[460px] w-auto rounded-lg object-contain"
