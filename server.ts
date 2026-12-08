@@ -8,8 +8,11 @@ dotenv.config();
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_VERCEL = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_URL);
 const ROOT_DIR = process.cwd();
-const STORAGE_DIR = path.resolve(ROOT_DIR, 'storage');
+const STORAGE_DIR = IS_VERCEL
+  ? path.join('/tmp', 'wail-dico-storage')
+  : path.resolve(ROOT_DIR, 'storage');
 const UPLOADS_DIR = path.resolve(STORAGE_DIR, 'uploads');
 const BACKUPS_DIR = path.resolve(STORAGE_DIR, 'backups');
 const STORE_PATH = path.resolve(STORAGE_DIR, 'admin-data.json');
@@ -589,7 +592,8 @@ function verifyMagicBytes(buf: Buffer, mime: string): boolean {
   }
 }
 
-async function startServer() {
+export async function createApiApp(options: { attachStaticOrVite?: boolean } = {}) {
+  const { attachStaticOrVite = true } = options;
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -682,14 +686,16 @@ async function startServer() {
     ) {
       const origin = req.headers.origin;
       if (origin) {
-        const expectedHost = (req.headers['x-forwarded-host'] || req.headers.host || '')
-          .toString()
-          .split(',')[0]
-          .trim()
-          .toLowerCase();
+        const allowedHosts = new Set(
+          [
+            (req.headers['x-forwarded-host'] || '').toString().split(',')[0].trim().toLowerCase(),
+            (req.headers.host || '').toString().split(',')[0].trim().toLowerCase(),
+            (process.env.VERCEL_URL || '').trim().toLowerCase(),
+          ].filter(Boolean),
+        );
         try {
           const originHost = new URL(origin).host.toLowerCase();
-          if (expectedHost && originHost !== expectedHost) {
+          if (allowedHosts.size > 0 && !allowedHosts.has(originHost)) {
             res.status(403).json({ error: 'Cross-origin request blocked' });
             return;
           }
@@ -1496,18 +1502,20 @@ async function startServer() {
     res.status(404).json({ error: 'API route not found' });
   });
 
-  if (IS_PROD && fs.existsSync(DIST_DIR)) {
-    app.use(express.static(DIST_DIR, { dotfiles: 'deny', index: false }));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(DIST_DIR, 'index.html'));
-    });
-  } else {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
+  if (attachStaticOrVite) {
+    if (IS_PROD && fs.existsSync(DIST_DIR)) {
+      app.use(express.static(DIST_DIR, { dotfiles: 'deny', index: false }));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(DIST_DIR, 'index.html'));
+      });
+    } else if (!IS_VERCEL) {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    }
   }
 
   // Safe global error handler — never leaks stack traces or internal file paths
@@ -1534,12 +1542,19 @@ async function startServer() {
     res.status(safeStatus).send(safeMsg);
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApiApp({ attachStaticOrVite: true });
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!IS_VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

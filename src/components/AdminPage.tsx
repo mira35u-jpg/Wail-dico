@@ -451,16 +451,22 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     window.setTimeout(() => setFeedbackMsg(''), 3500);
   }, []);
 
+  const [serverUnreachable, setServerUnreachable] = useState(false);
+
   const loadAuthStatus = useCallback(async () => {
     setStatusLoading(true);
+    setServerUnreachable(false);
     try {
       const res = await fetch('/api/admin/auth-status');
-      if (res.ok) {
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && ct.includes('application/json')) {
         const data = (await res.json()) as AuthStatus;
         setAuthStatus(data);
+      } else {
+        setServerUnreachable(true);
       }
     } catch {
-      // Ignore transient error
+      setServerUnreachable(true);
     } finally {
       setStatusLoading(false);
     }
@@ -536,6 +542,18 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           totpCode: requires2fa ? totpLoginCode.trim() : undefined,
         }),
       });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setServerUnreachable(true);
+        setAuthError(
+          lang === 'ar'
+            ? 'خادم الإدارة غير متصل حالياً على هذا الرابط (تأكد من تفعيل الدوال الخلفية على الخادم).'
+            : lang === 'fr'
+              ? 'Le serveur d’administration (/api) ne répond pas sur cet hébergement.'
+              : 'Admin API server (/api) is not active on this host.',
+        );
+        return;
+      }
       const data = (await res.json()) as {
         token?: string;
         email?: string;
@@ -560,7 +578,11 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       setToken(data.token);
       setAuthStatus((prev) => ({ ...prev, needsSetup: false }));
     } catch {
-      setAuthError('Network error while contacting server');
+      setAuthError(
+        lang === 'ar'
+          ? 'تعذر الاتصال بالخادم. يرجى التحقق من الاتصال والمحاولة مجدداً.'
+          : 'Network error while contacting server',
+      );
     } finally {
       setAuthBusy(false);
     }
@@ -994,6 +1016,16 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </h1>
             </div>
           </div>
+
+          {serverUnreachable && !statusLoading && (
+            <p className="mt-4 rounded-lg border border-red-500/35 bg-red-950/50 px-3.5 py-2.5 text-xs leading-relaxed text-red-200">
+              {lang === 'ar'
+                ? 'تنبيه: هذا الرابط يعرض الواجهة فقط بدون خادم الإدارة (/api). أعد نشر التحديث الأخير لتفعيل الخادم.'
+                : lang === 'fr'
+                  ? 'Alerte : le serveur backend (/api) est inactif sur ce domaine. Redéployez la dernière version.'
+                  : 'Notice: Backend API (/api) is not active on this host. Redeploy the latest version.'}
+            </p>
+          )}
 
           {authStatus.needsSetup && (
             <p className="mt-4 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200">
