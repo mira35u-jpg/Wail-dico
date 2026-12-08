@@ -686,11 +686,26 @@ export async function createApiApp(options: { attachStaticOrVite?: boolean } = {
     ) {
       const origin = req.headers.origin;
       if (origin) {
+        let appUrlHost = '';
+        let sharedAppHost = '';
+        if (process.env.APP_URL) {
+          try {
+            appUrlHost = new URL(process.env.APP_URL).host.toLowerCase();
+            if (appUrlHost.startsWith('ais-dev-')) {
+              sharedAppHost = appUrlHost.replace(/^ais-dev-/, 'ais-pre-');
+            }
+          } catch {
+            // Ignore malformed APP_URL
+          }
+        }
         const allowedHosts = new Set(
           [
             (req.headers['x-forwarded-host'] || '').toString().split(',')[0].trim().toLowerCase(),
             (req.headers.host || '').toString().split(',')[0].trim().toLowerCase(),
             (process.env.VERCEL_URL || '').trim().toLowerCase(),
+            (process.env.VERCEL_BRANCH_URL || '').trim().toLowerCase(),
+            appUrlHost,
+            sharedAppHost,
           ].filter(Boolean),
         );
         try {
