@@ -332,18 +332,21 @@ export default function DesktopCraftShowcase({
           {/* CENTER COLUMN */}
           <div className="col-span-5 flex items-center justify-center">
             <div className="relative aspect-[4/3] w-full max-w-[580px]">
-              {chapters.map((chapter, index) => (
-                <StageCard
-                  key={chapter.id}
-                  chapter={chapter}
-                  index={index}
-                  total={chapters.length}
-                  isActive={index === activeIndex}
-                  isWhiteLight={isWhiteLight}
-                  progress={scrollYProgress}
-                  reduced={prefersReduced}
-                />
-              ))}
+              {chapters.map((chapter, index) => {
+                if (Math.abs(index - activeIndex) > 1) return null;
+                return (
+                  <StageCard
+                    key={chapter.id}
+                    chapter={chapter}
+                    index={index}
+                    total={chapters.length}
+                    isActive={index === activeIndex}
+                    isWhiteLight={isWhiteLight}
+                    progress={scrollYProgress}
+                    reduced={prefersReduced}
+                  />
+                );
+              })}
             </div>
           </div>
 
@@ -509,6 +512,8 @@ function StageCard({
         <img
           src={chapter.imageSrc}
           alt={chapter.imageAlt}
+          width={1200}
+          height={896}
           decoding="async"
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover object-center"

@@ -477,29 +477,16 @@ export function ExpressiveScrollShowcase({
   onNavigate,
   lang,
 }: ExpressiveScrollShowcaseProps) {
-  const { contact, getLocalizedPortfolio, buildWhatsappUrl } = useSiteData();
+  const { contact, totalWorksCount, categoryCounts, buildWhatsappUrl } = useSiteData();
   const prefersReduced = usePrefersReducedMotion();
   const isDesktop = useIsDesktop();
   const [lightMode, setLightMode] = useState<StudioLightMode>('dark');
   const isRtl = lang === 'ar';
   const labels = UI_LABELS[lang];
 
-  const allItems = useMemo(() => getLocalizedPortfolio(lang), [getLocalizedPortfolio, lang]);
-  const countsByCat = useMemo<Record<PortfolioCategory, number>>(
-    () => ({
-      food: allItems.filter((i) => i.category === 'food').length,
-      perfumes: allItems.filter((i) => i.category === 'perfumes').length,
-      pharma: allItems.filter((i) => i.category === 'pharma').length,
-      automotive: allItems.filter((i) => i.category === 'automotive').length,
-      facades: allItems.filter((i) => i.category === 'facades').length,
-      exhibitions: allItems.filter((i) => i.category === 'exhibitions').length,
-    }),
-    [allItems],
-  );
-
   const chapters = useMemo(
-    () => buildCraftChapters(lang, allItems.length, countsByCat),
-    [lang, allItems.length, countsByCat],
+    () => buildCraftChapters(lang, totalWorksCount, categoryCounts),
+    [lang, totalWorksCount, categoryCounts],
   );
 
   const isWhiteLight = lightMode === 'white';
@@ -575,8 +562,9 @@ function MobileShowcaseView({
 }: SharedShowcaseViewProps) {
   const touchStartX = useRef<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(!prefersReduced);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const [isPausedByTouch, setIsPausedByTouch] = useState(false);
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (prefersReduced || !isAutoPlaying || isPausedByTouch) {
@@ -676,14 +664,30 @@ function MobileShowcaseView({
               selectChapter(activeIndex + (moveNext ? 1 : -1));
             }}
           >
-            <img
-              key={currentChapter.id}
-              src={currentChapter.imageSrc}
-              alt={currentChapter.imageAlt}
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover object-center motion-safe:animate-[wailFadeIn_260ms_ease-out]"
-            />
+            {!imgErrors[currentChapter.id] ? (
+              <img
+                key={currentChapter.id}
+                src={currentChapter.imageSrc}
+                alt={currentChapter.imageAlt}
+                width={1200}
+                height={896}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() =>
+                  setImgErrors((prev) => ({ ...prev, [currentChapter.id]: true }))
+                }
+                className="h-full w-full object-cover object-center motion-safe:animate-[wailFadeIn_260ms_ease-out]"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center bg-[#0C0C10] p-6 text-center">
+                <span className="font-mono-nums text-4xl font-bold text-amber-400">
+                  {currentChapter.num}
+                </span>
+                <p className="mt-2 text-xs font-bold tracking-wider text-zinc-400 uppercase">
+                  {currentChapter.tag}
+                </p>
+              </div>
+            )}
 
             {!prefersReduced && isAutoPlaying && !isPausedByTouch && (
               <div

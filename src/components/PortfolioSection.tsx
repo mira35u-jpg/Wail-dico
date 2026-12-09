@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSiteData } from '../context/SiteDataContext';
 import {
   type PortfolioCategory,
@@ -47,7 +47,7 @@ export function PortfolioSection({
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [carouselIndex, setCarouselIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
@@ -62,46 +62,73 @@ export function PortfolioSection({
     onCategoryChange?.(cat);
   };
 
-  const { contact, getLocalizedPortfolio, getLocalizedVideos } = useSiteData();
+  const {
+    contact,
+    catalogLoaded,
+    ensureCatalogLoaded,
+    getLocalizedPortfolio,
+    getLocalizedVideos,
+  } = useSiteData();
+
+  useEffect(() => {
+    void ensureCatalogLoaded();
+  }, [ensureCatalogLoaded]);
+
   const t = UI_COPY[lang].portfolio;
   const isRtl = lang === 'ar';
-  const items = getLocalizedPortfolio(lang);
-  const videos = getLocalizedVideos(lang);
 
-  const categoryTabs: { key: CategoryFilter; label: string }[] = [
-    { key: 'all', label: `${t.allTab} (${items.length})` },
-    {
-      key: 'food',
-      label: `${t.catFood} (${items.filter((i) => i.category === 'food').length})`,
-    },
-    {
-      key: 'perfumes',
-      label: `${t.catPerfumes} (${items.filter((i) => i.category === 'perfumes').length})`,
-    },
-    {
-      key: 'pharma',
-      label: `${t.catPharma} (${items.filter((i) => i.category === 'pharma').length})`,
-    },
-    {
-      key: 'automotive',
-      label: `${t.catAuto} (${items.filter((i) => i.category === 'automotive').length})`,
-    },
-    {
-      key: 'facades',
-      label: `${t.catFacades} (${items.filter((i) => i.category === 'facades').length})`,
-    },
-    {
-      key: 'exhibitions',
-      label: `${t.catExhibitions} (${items.filter((i) => i.category === 'exhibitions').length})`,
-    },
-  ];
+  const items = useMemo(
+    () => getLocalizedPortfolio(lang),
+    [getLocalizedPortfolio, lang],
+  );
+  const videos = useMemo(
+    () => getLocalizedVideos(lang),
+    [getLocalizedVideos, lang],
+  );
 
-  const filteredItems =
-    activeCategory === 'all'
-      ? items
-      : items.filter((item) => item.category === activeCategory);
+  const categoryTabs: { key: CategoryFilter; label: string }[] = useMemo(
+    () => [
+      { key: 'all', label: `${t.allTab} (${items.length})` },
+      {
+        key: 'food',
+        label: `${t.catFood} (${items.filter((i) => i.category === 'food').length})`,
+      },
+      {
+        key: 'perfumes',
+        label: `${t.catPerfumes} (${items.filter((i) => i.category === 'perfumes').length})`,
+      },
+      {
+        key: 'pharma',
+        label: `${t.catPharma} (${items.filter((i) => i.category === 'pharma').length})`,
+      },
+      {
+        key: 'automotive',
+        label: `${t.catAuto} (${items.filter((i) => i.category === 'automotive').length})`,
+      },
+      {
+        key: 'facades',
+        label: `${t.catFacades} (${items.filter((i) => i.category === 'facades').length})`,
+      },
+      {
+        key: 'exhibitions',
+        label: `${t.catExhibitions} (${items.filter((i) => i.category === 'exhibitions').length})`,
+      },
+    ],
+    [items, t],
+  );
 
-  const visibleGridItems = filteredItems.slice(0, visibleCount);
+  const filteredItems = useMemo(
+    () =>
+      activeCategory === 'all'
+        ? items
+        : items.filter((item) => item.category === activeCategory),
+    [activeCategory, items],
+  );
+
+  const visibleGridItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount],
+  );
   const hasMoreGridItems = visibleCount < filteredItems.length;
 
   const safeCarouselIndex =
@@ -258,6 +285,15 @@ export function PortfolioSection({
         )}
 
         {/* Mode 1: Grid Showcase (paginated to keep mobile decoder RAM low) */}
+        {!catalogLoaded && (
+          <p className="mt-4 text-xs font-medium text-amber-300/80">
+            {lang === 'ar'
+              ? 'جاري تحميل كامل أرشيف الأعمال...'
+              : lang === 'fr'
+                ? 'Chargement complet du catalogue...'
+                : 'Loading full catalog...'}
+          </p>
+        )}
         {viewMode === 'grid' && (
           <>
             <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -276,10 +312,16 @@ export function PortfolioSection({
                             : 'aspect-[3/4]'
                         }`}
                       >
-                        {!hasImgError ? (
+                        {!hasImgError && item.imageSrc ? (
                           <img
                             src={item.imageSrc}
                             alt={item.title}
+                            width={600}
+                            height={
+                              activeCategory === 'facades' || activeCategory === 'exhibitions'
+                                ? 450
+                                : 800
+                            }
                             loading="lazy"
                             decoding="async"
                             referrerPolicy="no-referrer"

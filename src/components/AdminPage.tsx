@@ -28,11 +28,7 @@ import {
   type CustomVideoEntry,
   useSiteData,
 } from '../context/SiteDataContext';
-import {
-  PORTFOLIO_RECORDS,
-  PORTFOLIO_VIDEO_RECORDS,
-  type PortfolioCategory,
-} from '../data/portfolioData';
+import type { PortfolioCategory } from '../data/portfolioData';
 import type { Language } from '../i18n/translations';
 
 interface AdminPageProps {
@@ -384,7 +380,13 @@ function formatBytes(bytes: number): string {
 }
 
 export function AdminPage({ lang, onBackHome }: AdminPageProps) {
-  const { contact, contactOverrides, refreshSiteState } = useSiteData();
+  const {
+    contact,
+    rawBuiltinPortfolio,
+    rawBuiltinVideos,
+    ensureCatalogLoaded,
+    refreshSiteState,
+  } = useSiteData();
   const t = ADMIN_COPY[lang];
 
   const [authStatus, setAuthStatus] = useState<AuthStatus>({
@@ -407,6 +409,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [loadingDash, setLoadingDash] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [actionErr, setActionErr] = useState('');
 
   // Orders filter + draft notes
   const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
@@ -447,9 +450,25 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   const [secMsg, setSecMsg] = useState('');
 
   const flashFeedback = useCallback((msg: string) => {
+    setActionErr('');
     setFeedbackMsg(msg);
     window.setTimeout(() => setFeedbackMsg(''), 3500);
   }, []);
+
+  const flashError = useCallback(
+    (msg?: string) => {
+      setFeedbackMsg('');
+      const fallback =
+        lang === 'ar'
+          ? 'تعذر إتمام العملية. يرجى المحاولة مجدداً.'
+          : lang === 'fr'
+            ? 'Échec de l’opération. Veuillez réessayer.'
+            : 'Operation failed. Please try again.';
+      setActionErr(msg || fallback);
+      window.setTimeout(() => setActionErr(''), 5000);
+    },
+    [lang],
+  );
 
   const [serverUnreachable, setServerUnreachable] = useState(false);
 
@@ -511,9 +530,9 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
   useEffect(() => {
     if (token) {
-      void fetchDashboard(token);
+      void Promise.all([fetchDashboard(token), ensureCatalogLoaded()]);
     }
-  }, [token, fetchDashboard]);
+  }, [token, fetchDashboard, ensureCatalogLoaded]);
 
   const handleAuthSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -547,10 +566,10 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         setServerUnreachable(true);
         setAuthError(
           lang === 'ar'
-            ? 'خادم الإدارة غير متصل حالياً على هذا الرابط (تأكد من تفعيل الدوال الخلفية على الخادم).'
+            ? `خادم الإدارة غير متصل حالياً على هذا الرابط (HTTP ${res.status} — تأكد من إعادة نشر آخر تحديث).`
             : lang === 'fr'
-              ? 'Le serveur d’administration (/api) ne répond pas sur cet hébergement.'
-              : 'Admin API server (/api) is not active on this host.',
+              ? `Le serveur d’administration (/api) ne répond pas (HTTP ${res.status}).`
+              : `Admin API server (/api) returned unexpected response (HTTP ${res.status}).`,
         );
         return;
       }
@@ -590,28 +609,40 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
   const handleOrderUpdate = async (id: string, status: OrderStatus, adminNote: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status, adminNote }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status, adminNote }),
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       flashFeedback(t.savedOk);
       await fetchDashboard(token);
+    } catch {
+      flashError();
     }
   };
 
   const handleOrderDelete = async (id: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await fetchDashboard(token);
+    } catch {
+      flashError();
     }
   };
 
@@ -651,145 +682,184 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     e.preventDefault();
     if (!token || !selectedMedia) return;
 
-    if (selectedMedia.kind === 'image') {
-      const res = await fetch('/api/admin/portfolio', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
-          titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
-          brandLabel: pubBrand || 'WAIL DICO',
-          category: pubCategory,
-          dimensions: pubDimensions,
-          shelvesCount: pubShelves,
-          summaryAr: pubSummary,
-          summaryFr: pubSummary,
-          imageSrc: selectedMedia.url,
-        }),
-      });
-      if (res.ok) {
-        setPubTitleAr('');
-        setPubTitleFr('');
-        setPubSummary('');
-        setSelectedMedia(null);
-        flashFeedback(t.savedOk);
-        await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    try {
+      if (selectedMedia.kind === 'image') {
+        const res = await fetch('/api/admin/portfolio', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
+            titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
+            brandLabel: pubBrand || 'WAIL DICO',
+            category: pubCategory,
+            dimensions: pubDimensions,
+            shelvesCount: pubShelves,
+            summaryAr: pubSummary,
+            summaryFr: pubSummary,
+            imageSrc: selectedMedia.url,
+          }),
+        });
+        if (!res.ok) {
+          flashError();
+          return;
+        }
+      } else {
+        const res = await fetch('/api/admin/videos', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
+            titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
+            summaryAr: pubSummary,
+            summaryFr: pubSummary,
+            videoSrc: selectedMedia.url,
+          }),
+        });
+        if (!res.ok) {
+          flashError();
+          return;
+        }
       }
-    } else {
-      const res = await fetch('/api/admin/videos', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
-          titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
-          summaryAr: pubSummary,
-          summaryFr: pubSummary,
-          videoSrc: selectedMedia.url,
-        }),
-      });
-      if (res.ok) {
-        setPubTitleAr('');
-        setPubTitleFr('');
-        setPubSummary('');
-        setSelectedMedia(null);
-        flashFeedback(t.savedOk);
-        await Promise.all([fetchDashboard(token), refreshSiteState()]);
-      }
+
+      setPubTitleAr('');
+      setPubTitleFr('');
+      setPubSummary('');
+      setSelectedMedia(null);
+      flashFeedback(t.savedOk);
+      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleDeleteUpload = async (filename: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/uploads/${encodeURIComponent(filename)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/uploads/${encodeURIComponent(filename)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       if (selectedMedia?.filename === filename) setSelectedMedia(null);
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleTogglePortfolioVisibility = async (id: string, currentlyHidden: boolean) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}/visibility`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ hidden: !currentlyHidden }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}/visibility`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ hidden: !currentlyHidden }),
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleDeleteCustomPortfolio = async (id: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleToggleVideoVisibility = async (id: string, currentlyHidden: boolean) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}/visibility`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ hidden: !currentlyHidden }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}/visibility`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ hidden: !currentlyHidden }),
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleDeleteCustomVideo = async (id: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
   const handleSaveSettings = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!token) return;
-    const res = await fetch('/api/admin/contact', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        brandName: brandNameDraft,
-        phoneDisplay: phoneDraft,
-        whatsappRaw: whatsappDraft,
-        mapsUrl: mapsDraft,
-        facebookUrl: fbDraft,
-        instagramUrl: igDraft,
-        tiktokUrl: tiktokDraft,
-      }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/contact', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          brandName: brandNameDraft,
+          phoneDisplay: phoneDraft,
+          whatsappRaw: whatsappDraft,
+          mapsUrl: mapsDraft,
+          facebookUrl: fbDraft,
+          instagramUrl: igDraft,
+          tiktokUrl: tiktokDraft,
+        }),
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       flashFeedback(t.savedOk);
       await Promise.all([fetchDashboard(token), refreshSiteState()]);
+    } catch {
+      flashError();
     }
   };
 
@@ -797,53 +867,67 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     e.preventDefault();
     if (!token) return;
     setPassMsg('');
-    const res = await fetch('/api/admin/change-password', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ currentPassword: currPass, newPassword: newPass }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    if (res.ok) {
-      setCurrPass('');
-      setNewPass('');
-      setPassMsg(t.savedOk);
-    } else {
-      setPassMsg(data.error || 'Error');
+    try {
+      const res = await fetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword: currPass, newPassword: newPass }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok) {
+        setCurrPass('');
+        setNewPass('');
+        setPassMsg(t.savedOk);
+      } else {
+        setPassMsg(data.error || 'Error');
+      }
+    } catch {
+      setPassMsg('Network error');
     }
   };
 
   const handleResetAnalytics = async () => {
     if (!token) return;
-    const res = await fetch('/api/admin/analytics/reset', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/analytics/reset', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       await fetchDashboard(token);
+    } catch {
+      flashError();
     }
   };
 
   const handleRotateKeys = async () => {
     if (!token) return;
     setSecMsg('');
-    const res = await fetch('/api/admin/rotate-keys', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = (await res.json()) as { ok?: boolean; token?: string; keyVersion?: number; error?: string };
-    if (res.ok && data.token) {
-      setToken(data.token);
-      setSecMsg(
-        lang === 'ar'
-          ? `تم تدوير مفتاح الجلسات (الإصدار ${data.keyVersion ?? ''}) وإبطال كل الجلسات السابقة.`
-          : `Session key rotated (v${data.keyVersion ?? ''}). Previous sessions revoked.`,
-      );
-      await fetchDashboard(data.token);
-    } else {
-      setSecMsg(data.error || 'Key rotation failed');
+    try {
+      const res = await fetch('/api/admin/rotate-keys', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json()) as { ok?: boolean; token?: string; keyVersion?: number; error?: string };
+      if (res.ok && data.token) {
+        setToken(data.token);
+        setSecMsg(
+          lang === 'ar'
+            ? `تم تدوير مفتاح الجلسات (الإصدار ${data.keyVersion ?? ''}) وإبطال كل الجلسات السابقة.`
+            : `Session key rotated (v${data.keyVersion ?? ''}). Previous sessions revoked.`,
+        );
+        await fetchDashboard(data.token);
+      } else {
+        setSecMsg(data.error || 'Key rotation failed');
+      }
+    } catch {
+      setSecMsg('Network error');
     }
   };
 
@@ -851,15 +935,19 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     if (!token) return;
     setSecMsg('');
     setBackupCodesOnce([]);
-    const res = await fetch('/api/admin/2fa/setup', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = (await res.json()) as { secret?: string; otpauthUri?: string; error?: string };
-    if (res.ok && data.secret && data.otpauthUri) {
-      setTwoFaDraft({ secret: data.secret, otpauthUri: data.otpauthUri });
-    } else {
-      setSecMsg(data.error || 'Failed to initialize 2FA');
+    try {
+      const res = await fetch('/api/admin/2fa/setup', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json()) as { secret?: string; otpauthUri?: string; error?: string };
+      if (res.ok && data.secret && data.otpauthUri) {
+        setTwoFaDraft({ secret: data.secret, otpauthUri: data.otpauthUri });
+      } else {
+        setSecMsg(data.error || 'Failed to initialize 2FA');
+      }
+    } catch {
+      setSecMsg('Network error');
     }
   };
 
@@ -867,23 +955,27 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     e.preventDefault();
     if (!token) return;
     setSecMsg('');
-    const res = await fetch('/api/admin/2fa/enable', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ code: twoFaVerifyCode.trim() }),
-    });
-    const data = (await res.json()) as { ok?: boolean; backupCodes?: string[]; error?: string };
-    if (res.ok) {
-      setTwoFaDraft(null);
-      setTwoFaVerifyCode('');
-      setBackupCodesOnce(data.backupCodes ?? []);
-      setSecMsg(t.savedOk);
-      await fetchDashboard(token);
-    } else {
-      setSecMsg(data.error || 'Invalid verification code');
+    try {
+      const res = await fetch('/api/admin/2fa/enable', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code: twoFaVerifyCode.trim() }),
+      });
+      const data = (await res.json()) as { ok?: boolean; backupCodes?: string[]; error?: string };
+      if (res.ok) {
+        setTwoFaDraft(null);
+        setTwoFaVerifyCode('');
+        setBackupCodesOnce(data.backupCodes ?? []);
+        setSecMsg(t.savedOk);
+        await fetchDashboard(token);
+      } else {
+        setSecMsg(data.error || 'Invalid verification code');
+      }
+    } catch {
+      setSecMsg('Network error');
     }
   };
 
@@ -891,53 +983,70 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     e.preventDefault();
     if (!token) return;
     setSecMsg('');
-    const res = await fetch('/api/admin/2fa/disable', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ code: twoFaDisableCode.trim() }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    if (res.ok) {
-      setTwoFaDisableCode('');
-      setBackupCodesOnce([]);
-      setSecMsg(t.savedOk);
-      await fetchDashboard(token);
-    } else {
-      setSecMsg(data.error || 'Invalid 2FA code');
+    try {
+      const res = await fetch('/api/admin/2fa/disable', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code: twoFaDisableCode.trim() }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok) {
+        setTwoFaDisableCode('');
+        setBackupCodesOnce([]);
+        setSecMsg(t.savedOk);
+        await fetchDashboard(token);
+      } else {
+        setSecMsg(data.error || 'Invalid 2FA code');
+      }
+    } catch {
+      setSecMsg('Network error');
     }
   };
 
   const handleCreateBackup = async () => {
     if (!token) return;
     setSecMsg('');
-    const res = await fetch('/api/admin/backups', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/backups', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
       flashFeedback(t.savedOk);
       await fetchDashboard(token);
+    } catch {
+      flashError();
     }
   };
 
   const handleDownloadBackup = async (filename: string) => {
     if (!token) return;
-    const res = await fetch(`/api/admin/backups/${encodeURIComponent(filename)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await fetch(`/api/admin/backups/${encodeURIComponent(filename)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      flashError();
+    }
   };
 
   const dailySeries = useMemo(() => {
@@ -966,7 +1075,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       isCustom: true,
       hidden: hiddenSet.has(c.id),
     }));
-    const builtin = PORTFOLIO_RECORDS.map((b) => ({
+    const builtin = rawBuiltinPortfolio.map((b) => ({
       id: b.id,
       title: b.locales[lang]?.title ?? b.locales.fr.title,
       brand: b.brandLabel,
@@ -980,7 +1089,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     return all.filter(
       (i) => i.title.toLowerCase().includes(q) || i.brand.toLowerCase().includes(q),
     );
-  }, [dashboard, lang, catalogSearch]);
+  }, [dashboard, lang, catalogSearch, rawBuiltinPortfolio]);
 
   const catalogVideos = useMemo(() => {
     const hiddenSet = new Set(dashboard?.hiddenVideoIds ?? []);
@@ -991,7 +1100,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       isCustom: true,
       hidden: hiddenSet.has(v.id),
     }));
-    const builtin = PORTFOLIO_VIDEO_RECORDS.map((v) => ({
+    const builtin = rawBuiltinVideos.map((v) => ({
       id: v.id,
       title: v.locales[lang]?.title ?? v.locales.fr.title,
       videoSrc: v.videoSrc,
@@ -999,7 +1108,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       hidden: hiddenSet.has(v.id),
     }));
     return [...custom, ...builtin];
-  }, [dashboard, lang]);
+  }, [dashboard, lang, rawBuiltinVideos]);
 
   // 1. Auth Gate Screen
   if (!token) {
@@ -1018,13 +1127,23 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           </div>
 
           {serverUnreachable && !statusLoading && (
-            <p className="mt-4 rounded-lg border border-red-500/35 bg-red-950/50 px-3.5 py-2.5 text-xs leading-relaxed text-red-200">
-              {lang === 'ar'
-                ? 'تنبيه: هذا الرابط يعرض الواجهة فقط بدون خادم الإدارة (/api). أعد نشر التحديث الأخير لتفعيل الخادم.'
-                : lang === 'fr'
-                  ? 'Alerte : le serveur backend (/api) est inactif sur ce domaine. Redéployez la dernière version.'
-                  : 'Notice: Backend API (/api) is not active on this host. Redeploy the latest version.'}
-            </p>
+            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-red-500/35 bg-red-950/50 px-3.5 py-2.5 text-xs leading-relaxed text-red-200">
+              <p>
+                {lang === 'ar'
+                  ? 'تنبيه: هذا الرابط يعرض الواجهة فقط بدون خادم الإدارة (/api). أعد نشر التحديث الأخير أو حاول إعادة الاتصال.'
+                  : lang === 'fr'
+                    ? 'Alerte : le serveur backend (/api) ne répond pas sur ce domaine. Redéployez ou réessayez.'
+                    : 'Notice: Backend API (/api) is not active on this host. Redeploy or retry connection.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadAuthStatus()}
+                className="inline-flex w-fit items-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/15 px-3 py-1 font-bold text-red-100 hover:bg-red-500/25"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+              </button>
+            </div>
           )}
 
           {authStatus.needsSetup && (
@@ -1191,6 +1310,14 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>{feedbackMsg}</span>
+              </span>
+            )}
+            {actionErr && (
+              <span
+                role="alert"
+                className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 bg-red-950/60 px-2.5 py-1 text-xs font-bold text-red-200"
+              >
+                {actionErr}
               </span>
             )}
             <button
@@ -1509,7 +1636,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                         </select>
 
                         <a
-                          href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^0/, '213')}`}
+                          href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '213')}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
@@ -1966,7 +2093,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300">
-                    WhatsApp Number (international digits e.g. 213558495017)
+                    WhatsApp Number (international digits e.g. 213560295048)
                   </label>
                   <input
                     type="text"

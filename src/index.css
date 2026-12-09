@@ -3,15 +3,15 @@
 @layer base {
   :root {
     --font-display: "Plus Jakarta Sans", "Cairo", system-ui, sans-serif;
-    --font-serif: "Cormorant Garamond", "Cairo", Georgia, serif;
-    --font-sans: "DM Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+    --font-serif: "Plus Jakarta Sans", "Cairo", system-ui, sans-serif;
+    --font-sans: "Plus Jakarta Sans", "Cairo", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   }
 
   html[dir="rtl"] {
-    --font-display: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif;
-    --font-serif: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif;
-    --font-sans: "IBM Plex Sans Arabic", "Cairo", system-ui, sans-serif;
+    --font-display: "Cairo", "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-serif: "Cairo", "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-sans: "Cairo", "Plus Jakarta Sans", system-ui, sans-serif;
   }
 
   body {

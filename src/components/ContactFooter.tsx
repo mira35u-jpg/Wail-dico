@@ -6,7 +6,6 @@ import {
   MessageCircle,
   Phone,
 } from 'lucide-react';
-import { useState } from 'react';
 import { useSiteData } from '../context/SiteDataContext';
 import { type Language, UI_COPY } from '../i18n/translations';
 import { PAGE_HASHES, type PageId } from '../navigation';
@@ -23,7 +22,6 @@ export function ContactFooter({
   onNavigate,
   lang,
 }: ContactFooterProps) {
-  const [logoError, setLogoError] = useState(false);
   const { contact, buildWhatsappUrl, trackWhatsappClick } = useSiteData();
 
   const navCopy = UI_COPY[lang].nav;
@@ -65,42 +63,6 @@ export function ContactFooter({
                 <span>{footerCopy.waDirect}</span>
               </a>
               <a
-                href={contact.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-600/20 px-4 py-2.5 text-sm font-bold text-blue-200 whitespace-nowrap shrink-0 transition-colors hover:bg-blue-600/35"
-              >
-                <Facebook className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{footerCopy.fbDirect}</span>
-              </a>
-              <a
-                href={contact.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-pink-500/40 bg-pink-600/20 px-4 py-2.5 text-sm font-bold text-pink-200 whitespace-nowrap shrink-0 transition-colors hover:bg-pink-600/35"
-              >
-                <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{footerCopy.igDirect}</span>
-              </a>
-              <a
-                href={contact.tiktokUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-white/10"
-              >
-                <TikTokIcon className="h-4 w-4 shrink-0" />
-                <span>{footerCopy.tiktokDirect}</span>
-              </a>
-              <a
-                href={contact.mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-sm font-bold text-amber-300 whitespace-nowrap shrink-0 transition-colors hover:bg-amber-500/20"
-              >
-                <MapPin className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span>{footerCopy.mapDirect}</span>
-              </a>
-              <a
                 href={contact.phoneHref}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-bold text-zinc-100 whitespace-nowrap shrink-0 transition-colors hover:bg-white/10"
               >
@@ -118,17 +80,12 @@ export function ContactFooter({
       <div className="border-t border-white/10 bg-[#050507]">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center sm:flex-row sm:px-6 sm:text-start lg:px-8">
           <div className="flex items-center gap-3">
-            {!logoError && (
-              <img
-                src={contact.logoSrc}
-                alt={contact.brandName}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={() => setLogoError(true)}
-                className="h-8 w-8 rounded border border-white/15 bg-black object-cover"
-              />
-            )}
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-amber-400/30 bg-red-600 font-display text-xs font-extrabold text-white"
+            >
+              WD
+            </span>
             <p className="text-xs font-medium text-zinc-400 sm:text-sm">
               © {new Date().getFullYear()} {footerCopy.copyright}
             </p>

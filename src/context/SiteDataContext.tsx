@@ -8,9 +8,11 @@ import {
   useState,
 } from 'react';
 import {
+  BUILTIN_CATEGORY_COUNTS,
+  BUILTIN_TOTAL_WORKS,
   CONTACT_INFO,
-  PORTFOLIO_RECORDS,
-  PORTFOLIO_VIDEO_RECORDS,
+  HOME_PREVIEW_RECORDS,
+  loadSiteCatalog,
   type PortfolioCategory,
   type PortfolioItem,
   type PortfolioVideo,
@@ -83,7 +85,13 @@ interface SiteDataContextValue {
   contact: ContactSettings;
   contactOverrides: ContactOverrides;
   rawPortfolio: RawPortfolioRecord[];
+  rawBuiltinPortfolio: RawPortfolioRecord[];
   rawVideos: RawPortfolioVideoRecord[];
+  rawBuiltinVideos: RawPortfolioVideoRecord[];
+  catalogLoaded: boolean;
+  totalWorksCount: number;
+  categoryCounts: Record<PortfolioCategory, number>;
+  ensureCatalogLoaded: () => Promise<void>;
   getLocalizedPortfolio: (lang: Language) => PortfolioItem[];
   getLocalizedVideos: (lang: Language) => PortfolioVideo[];
   buildWhatsappUrl: (lang: Language, customMessage?: string) => string;
@@ -229,11 +237,35 @@ const EMPTY_SITE_STATE: SiteStatePayload = {
 
 export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [siteState, setSiteState] = useState<SiteStatePayload>(EMPTY_SITE_STATE);
+  const [builtinCatalog, setBuiltinCatalog] = useState<{
+    portfolio: RawPortfolioRecord[];
+    videos: RawPortfolioVideoRecord[];
+    loaded: boolean;
+  }>({
+    portfolio: HOME_PREVIEW_RECORDS,
+    videos: [],
+    loaded: false,
+  });
+
+  const ensureCatalogLoaded = useCallback(async () => {
+    if (builtinCatalog.loaded) return;
+    try {
+      const data = await loadSiteCatalog();
+      setBuiltinCatalog({
+        portfolio: data.portfolio,
+        videos: data.videos,
+        loaded: true,
+      });
+    } catch {
+      // Keep HOME_PREVIEW_RECORDS fallback if async chunk fails
+    }
+  }, [builtinCatalog.loaded]);
 
   const refreshSiteState = useCallback(async () => {
     try {
       const res = await fetch('/api/site-state');
-      if (!res.ok) return;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !ct.includes('application/json')) return;
       const data = (await res.json()) as Partial<SiteStatePayload>;
       setSiteState({
         customPortfolio: Array.isArray(data.customPortfolio) ? data.customPortfolio : [],
@@ -270,14 +302,52 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const rawPortfolio = useMemo<RawPortfolioRecord[]>(() => {
     const hidden = new Set(siteState.hiddenPortfolioIds);
     const custom = siteState.customPortfolio.map(toRawPortfolioRecord);
-    return [...custom, ...PORTFOLIO_RECORDS].filter((r) => !hidden.has(r.id));
-  }, [siteState.customPortfolio, siteState.hiddenPortfolioIds]);
+    return [...custom, ...builtinCatalog.portfolio].filter((r) => !hidden.has(r.id));
+  }, [siteState.customPortfolio, siteState.hiddenPortfolioIds, builtinCatalog.portfolio]);
 
   const rawVideos = useMemo<RawPortfolioVideoRecord[]>(() => {
     const hidden = new Set(siteState.hiddenVideoIds);
     const custom = siteState.customVideos.map(toRawVideoRecord);
-    return [...custom, ...PORTFOLIO_VIDEO_RECORDS].filter((v) => !hidden.has(v.id));
-  }, [siteState.customVideos, siteState.hiddenVideoIds]);
+    return [...custom, ...builtinCatalog.videos].filter((v) => !hidden.has(v.id));
+  }, [siteState.customVideos, siteState.hiddenVideoIds, builtinCatalog.videos]);
+
+  const categoryCounts = useMemo<Record<PortfolioCategory, number>>(() => {
+    if (builtinCatalog.loaded) {
+      return {
+        food: rawPortfolio.filter((i) => i.category === 'food').length,
+        perfumes: rawPortfolio.filter((i) => i.category === 'perfumes').length,
+        pharma: rawPortfolio.filter((i) => i.category === 'pharma').length,
+        automotive: rawPortfolio.filter((i) => i.category === 'automotive').length,
+        facades: rawPortfolio.filter((i) => i.category === 'facades').length,
+        exhibitions: rawPortfolio.filter((i) => i.category === 'exhibitions').length,
+      };
+    }
+    const counts: Record<PortfolioCategory, number> = { ...BUILTIN_CATEGORY_COUNTS };
+    for (const c of siteState.customPortfolio) {
+      if (!siteState.hiddenPortfolioIds.includes(c.id)) {
+        counts[c.category] = (counts[c.category] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [
+    builtinCatalog.loaded,
+    rawPortfolio,
+    siteState.customPortfolio,
+    siteState.hiddenPortfolioIds,
+  ]);
+
+  const totalWorksCount = useMemo(() => {
+    if (builtinCatalog.loaded) return rawPortfolio.length;
+    const customVisible = siteState.customPortfolio.filter(
+      (c) => !siteState.hiddenPortfolioIds.includes(c.id),
+    ).length;
+    return BUILTIN_TOTAL_WORKS + customVisible;
+  }, [
+    builtinCatalog.loaded,
+    rawPortfolio.length,
+    siteState.customPortfolio,
+    siteState.hiddenPortfolioIds,
+  ]);
 
   const getLocalizedPortfolio = useCallback(
     (lang: Language): PortfolioItem[] =>
@@ -320,16 +390,12 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   );
 
   const trackWhatsappClick = useCallback(() => {
-    try {
-      void fetch('/api/analytics/event', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'whatsapp_click' }),
-        keepalive: true,
-      });
-    } catch {
-      // Ignore analytics errors
-    }
+    fetch('/api/analytics/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'whatsapp_click' }),
+      keepalive: true,
+    }).catch(() => {});
   }, []);
 
   return (
@@ -338,7 +404,13 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         contact: mergedContact,
         contactOverrides: siteState.contactOverrides,
         rawPortfolio,
+        rawBuiltinPortfolio: builtinCatalog.portfolio,
         rawVideos,
+        rawBuiltinVideos: builtinCatalog.videos,
+        catalogLoaded: builtinCatalog.loaded,
+        totalWorksCount,
+        categoryCounts,
+        ensureCatalogLoaded,
         getLocalizedPortfolio,
         getLocalizedVideos,
         buildWhatsappUrl,

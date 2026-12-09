@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { type Language, UI_COPY } from '../i18n/translations';
 
 interface DisplayBlueprintSvgProps {
@@ -17,6 +18,9 @@ export function DisplayBlueprintSvg({
   compact = false,
   lang = 'fr',
 }: DisplayBlueprintSvgProps) {
+  const uid = useId().replace(/:/g, '');
+  const gridId = `wail-grid-${uid}`;
+  const standBodyId = `wail-stand-${uid}`;
   const clampedShelves = Math.max(2, Math.min(5, shelvesCount));
   const shelfStartY = 112;
   const shelfAreaHeight = 165;
@@ -31,7 +35,7 @@ export function DisplayBlueprintSvg({
     >
       <defs>
         <pattern
-          id={`grid-${brandLabel.replace(/\s+/g, '-')}`}
+          id={gridId}
           width="20"
           height="20"
           patternUnits="userSpaceOnUse"
@@ -44,7 +48,7 @@ export function DisplayBlueprintSvg({
           />
         </pattern>
         <linearGradient
-          id={`standBody-${brandLabel.replace(/\s+/g, '-')}`}
+          id={standBodyId}
           x1="0"
           y1="0"
           x2="1"
@@ -59,7 +63,7 @@ export function DisplayBlueprintSvg({
       <rect
         width="360"
         height="320"
-        fill={`url(#grid-${brandLabel.replace(/\s+/g, '-')})`}
+        fill={`url(#${gridId})`}
       />
 
       <g stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3">
@@ -149,7 +153,7 @@ export function DisplayBlueprintSvg({
         y="96"
         width="148"
         height="192"
-        fill={`url(#standBody-${brandLabel.replace(/\s+/g, '-')})`}
+        fill={`url(#${standBodyId})`}
         stroke="#0F172A"
         strokeWidth="1.5"
       />
