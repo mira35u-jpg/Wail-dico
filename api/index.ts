@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
@@ -10,9 +11,25 @@ dotenv.config();
 const IS_PROD = process.env.NODE_ENV === 'production';
 const IS_VERCEL = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_URL);
 const ROOT_DIR = process.cwd();
-const STORAGE_DIR = IS_VERCEL
-  ? path.join('/tmp', 'wail-dico-storage')
-  : path.resolve(ROOT_DIR, 'storage');
+
+function resolveWritableStorageDir(): string {
+  const candidates = IS_VERCEL
+    ? [path.join(os.tmpdir(), 'wail-dico-storage')]
+    : [path.resolve(ROOT_DIR, 'storage'), path.join(os.tmpdir(), 'wail-dico-storage')];
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(path.resolve(dir, 'uploads'), { recursive: true });
+      fs.mkdirSync(path.resolve(dir, 'backups'), { recursive: true });
+      fs.accessSync(dir, fs.constants.W_OK);
+      return dir;
+    } catch {
+      // Try next writable directory candidate
+    }
+  }
+  return path.join(os.tmpdir(), 'wail-dico-storage');
+}
+
+const STORAGE_DIR = resolveWritableStorageDir();
 const UPLOADS_DIR = path.resolve(STORAGE_DIR, 'uploads');
 const BACKUPS_DIR = path.resolve(STORAGE_DIR, 'backups');
 const STORE_PATH = path.resolve(STORAGE_DIR, 'admin-data.json');
@@ -549,7 +566,13 @@ const SAFE_UPLOAD_NAME_RE = /^[a-f0-9-]{8,64}\.(jpg|png|webp|gif|mp4|webm|mov)$/
 
 function isSafeLocalMediaPath(val: string): boolean {
   if (!val || val.includes('..') || val.startsWith('//')) return false;
-  return val.startsWith('/uploads/') || val.startsWith('/assets/');
+  if (val.startsWith('/uploads/') || val.startsWith('/assets/')) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function verifyMagicBytes(buf: Buffer, mime: string): boolean {
@@ -681,7 +704,14 @@ export function createApiApp(options: { includeErrorHandler?: boolean } = {}): E
       .trim();
     const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
 
-    if (IS_PROD && proto === 'http' && hostHeader && !isLocalHost) {
+    if (
+      IS_PROD &&
+      proto === 'http' &&
+      hostHeader &&
+      !isLocalHost &&
+      !rawPath.startsWith('/api/') &&
+      (req.method === 'GET' || req.method === 'HEAD')
+    ) {
       res.redirect(301, `https://${hostHeader}${req.originalUrl}`);
       return;
     }
@@ -726,9 +756,10 @@ export function createApiApp(options: { includeErrorHandler?: boolean } = {}): E
           `script-src ${scriptPolicy}`,
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
           "font-src 'self' https://fonts.gstatic.com data:",
-          "img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com",
-          "media-src 'self' blob:",
+          "img-src 'self' data: blob: https:",
+          "media-src 'self' blob: https:",
           "connect-src 'self' ws: wss: https://maps.googleapis.com",
+          "frame-src 'self'",
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",
@@ -1591,10 +1622,48 @@ export default function handler(req: IncomingMessage, res: ServerResponse) {
   if (!cachedServerlessApp) {
     cachedServerlessApp = createApiApp({ includeErrorHandler: true });
   }
-  const incomingUrl = req.url || '/';
-  if (!incomingUrl.startsWith('/api')) {
-    req.url = incomingUrl.startsWith('/') ? `/api${incomingUrl}` : `/api/${incomingUrl}`;
+  const parsedUrl = new URL(req.url || '/', 'http://localhost');
+  const routeOverride = parsedUrl.searchParams.get('__route');
+  if (routeOverride !== null) {
+    parsedUrl.searchParams.delete('__route');
   }
+
+  let targetPath = parsedUrl.pathname;
+  if (
+    routeOverride &&
+    !routeOverride.includes('\0') &&
+    !routeOverride.includes('..') &&
+    !routeOverride.includes('\\') &&
+    !routeOverride.startsWith('//')
+  ) {
+    if (
+      routeOverride === '/api' ||
+      routeOverride.startsWith('/api/') ||
+      routeOverride.startsWith('/uploads/')
+    ) {
+      targetPath = routeOverride;
+    } else if (routeOverride.startsWith('/')) {
+      targetPath = `/api${routeOverride}`;
+    } else {
+      targetPath = `/api/${routeOverride}`;
+    }
+  } else if (
+    targetPath !== '/' &&
+    targetPath !== '/api' &&
+    !targetPath.startsWith('/api/') &&
+    !targetPath.startsWith('/uploads/')
+  ) {
+    targetPath = targetPath.startsWith('/') ? `/api${targetPath}` : `/api/${targetPath}`;
+  }
+
+  const remainingQuery = parsedUrl.searchParams.toString();
+  req.url = remainingQuery ? `${targetPath}?${remainingQuery}` : targetPath;
+
+  const mutableReq = req as IncomingMessage & { query?: Record<string, unknown> };
+  if (mutableReq.query && typeof mutableReq.query === 'object' && '__route' in mutableReq.query) {
+    delete mutableReq.query.__route;
+  }
+
   return cachedServerlessApp(
     req as Parameters<Express>[0],
     res as Parameters<Express>[1],

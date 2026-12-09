@@ -193,25 +193,23 @@ function AppShell() {
 
   useEffect(() => {
     if (currentPage === 'admin') return;
-    try {
-      const device =
-        typeof window !== 'undefined' && window.innerWidth >= 1024
-          ? 'desktop'
-          : 'mobile';
-      void fetch('/api/analytics/visit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          page: currentPage,
-          lang,
-          device,
-          visitorId: getOrCreateVisitorId(),
-        }),
-        keepalive: true,
-      });
-    } catch {
+    const device =
+      typeof window !== 'undefined' && window.innerWidth >= 1024
+        ? 'desktop'
+        : 'mobile';
+    fetch('/api/analytics/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        page: currentPage,
+        lang,
+        device,
+        visitorId: getOrCreateVisitorId(),
+      }),
+      keepalive: true,
+    }).catch(() => {
       // Ignore network/analytics failures
-    }
+    });
   }, [currentPage, lang]);
 
   return (

@@ -2,7 +2,9 @@
   "buildCommand": "vite build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/uploads/(.*)", "destination": "/api/uploads/$1" },
+    { "source": "/api", "destination": "/api/index?__route=/api" },
+    { "source": "/api/(.*)", "destination": "/api/index?__route=/api/$1" },
+    { "source": "/uploads/(.*)", "destination": "/api/index?__route=/uploads/$1" },
     { "source": "/((?!api/|uploads/|assets/).*)", "destination": "/index.html" }
   ]
 }

@@ -156,6 +156,14 @@ function sanitizeMediaPath(val: string | undefined): string {
   if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/')) {
     return trimmed;
   }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return trimmed;
+    }
+  } catch {
+    // Ignore invalid URL
+  }
   return '';
 }
 
@@ -263,7 +271,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
 
   const refreshSiteState = useCallback(async () => {
     try {
-      const res = await fetch('/api/site-state');
+      const res = await fetch('/api/site-state', { cache: 'no-store' });
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.includes('application/json')) return;
       const data = (await res.json()) as Partial<SiteStatePayload>;
@@ -275,7 +283,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         contactOverrides: data.contactOverrides ?? {},
       });
     } catch {
-      // Ignore network errors and fall back to built-in catalog
+      // Keep built-in catalog fallback on transient errors
     }
   }, []);
 

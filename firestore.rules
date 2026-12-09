@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'hadijouri5@gmail.com' ||
+        request.auth.token.email == 'waildico58@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['hiddenPortfolioIds', 'hiddenVideoIds', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'brandName',
+          'phoneDisplay',
+          'phoneHref',
+          'whatsappRaw',
+          'facebookUrl',
+          'instagramUrl',
+          'tiktokUrl',
+          'mapsUrl',
+          'hiddenPortfolioIds',
+          'hiddenVideoIds',
+          'updatedAt'
+        ]) &&
+        data.hiddenPortfolioIds is list &&
+        data.hiddenPortfolioIds.size() <= 300 &&
+        (data.hiddenPortfolioIds.size() == 0 || data.hiddenPortfolioIds[0] is string) &&
+        data.hiddenVideoIds is list &&
+        data.hiddenVideoIds.size() <= 100 &&
+        (data.hiddenVideoIds.size() == 0 || data.hiddenVideoIds[0] is string) &&
+        (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 80)) &&
+        (!('phoneDisplay' in data) || (data.phoneDisplay is string && data.phoneDisplay.size() <= 40)) &&
+        (!('phoneHref' in data) || (data.phoneHref is string && data.phoneHref.size() <= 40)) &&
+        (!('whatsappRaw' in data) || (data.whatsappRaw is string && data.whatsappRaw.size() <= 24)) &&
+        (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300)) &&
+        (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
+        (!('tiktokUrl' in data) || (data.tiktokUrl is string && data.tiktokUrl.size() <= 300)) &&
+        (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 400)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll([
+          'brandLabel',
+          'category',
+          'shelvesCount',
+          'maxLoadKg',
+          'shapeStyle',
+          'accentColor',
+          'imageSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'dimensions',
+          'material',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brandLabel',
+          'category',
+          'shelvesCount',
+          'maxLoadKg',
+          'shapeStyle',
+          'accentColor',
+          'imageSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'dimensions',
+          'material',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.brandLabel is string && data.brandLabel.size() >= 1 && data.brandLabel.size() <= 60 &&
+        data.category in ['food', 'perfumes', 'pharma', 'automotive', 'facades', 'exhibitions'] &&
+        data.shelvesCount is int && data.shelvesCount >= 0 && data.shelvesCount <= 8 &&
+        data.maxLoadKg is int && data.maxLoadKg >= 10 && data.maxLoadKg <= 250 &&
+        data.shapeStyle in ['arch', 'custom-bottle', 'classic', 'stepped'] &&
+        data.accentColor is string && data.accentColor.size() >= 1 && data.accentColor.size() <= 20 &&
+        data.imageSrc is string && data.imageSrc.size() >= 1 && data.imageSrc.size() <= 500 &&
+        data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 140 &&
+        data.titleFr is string && data.titleFr.size() >= 1 && data.titleFr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.dimensions is string && data.dimensions.size() >= 1 && data.dimensions.size() <= 80 &&
+        data.material is string && data.material.size() >= 1 && data.material.size() <= 100 &&
+        data.summaryAr is string && data.summaryAr.size() <= 400 &&
+        data.summaryFr is string && data.summaryFr.size() <= 400 &&
+        data.summaryEn is string && data.summaryEn.size() <= 400 &&
+        data.hidden is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioVideo(data) {
+      return data.keys().hasAll([
+          'videoSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'categoryLabelAr',
+          'categoryLabelFr',
+          'categoryLabelEn',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'videoSrc',
+          'posterSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'categoryLabelAr',
+          'categoryLabelFr',
+          'categoryLabelEn',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.videoSrc is string && data.videoSrc.size() >= 1 && data.videoSrc.size() <= 500 &&
+        (!('posterSrc' in data) || (data.posterSrc is string && data.posterSrc.size() <= 500)) &&
+        data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 140 &&
+        data.titleFr is string && data.titleFr.size() >= 1 && data.titleFr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.categoryLabelAr is string && data.categoryLabelAr.size() >= 1 && data.categoryLabelAr.size() <= 80 &&
+        data.categoryLabelFr is string && data.categoryLabelFr.size() >= 1 && data.categoryLabelFr.size() <= 80 &&
+        data.categoryLabelEn is string && data.categoryLabelEn.size() >= 1 && data.categoryLabelEn.size() <= 80 &&
+        data.summaryAr is string && data.summaryAr.size() <= 400 &&
+        data.summaryFr is string && data.summaryFr.size() <= 400 &&
+        data.summaryEn is string && data.summaryEn.size() <= 400 &&
+        data.hidden is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'brandName',
+          'phone',
+          'productType',
+          'shapeStyle',
+          'shelvesCount',
+          'quantityTier',
+          'lang',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brandName',
+          'phone',
+          'productType',
+          'shapeStyle',
+          'shelvesCount',
+          'quantityTier',
+          'lang',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 32 &&
+        data.productType is string && data.productType.size() <= 100 &&
+        data.shapeStyle is string && data.shapeStyle.size() <= 80 &&
+        data.shelvesCount is int && data.shelvesCount >= 1 && data.shelvesCount <= 8 &&
+        data.quantityTier is string && data.quantityTier.size() <= 80 &&
+        data.lang in ['fr', 'ar', 'en'] &&
+        data.status in ['new', 'contacted', 'in_production', 'completed', 'archived'] &&
+        data.adminNote is string && data.adminNote.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVisitEvent(data) {
+      return data.keys().hasAll(['kind', 'page', 'lang', 'device', 'day', 'visitorHash', 'createdAt']) &&
+        data.keys().hasOnly(['kind', 'page', 'lang', 'device', 'day', 'visitorHash', 'createdAt']) &&
+        data.kind in ['visit', 'whatsapp_click'] &&
+        data.page in ['home', 'works', 'process', 'faq', 'contact'] &&
+        data.lang in ['fr', 'ar', 'en'] &&
+        data.device in ['mobile', 'desktop'] &&
+        data.day is string && data.day.size() == 10 && data.day.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.visitorHash is string && data.visitorHash.size() >= 4 && data.visitorHash.size() <= 32 &&
+        data.createdAt is timestamp;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(adminId) && isValidAdminDoc(incoming()) &&
+        incoming().createdAt == request.time && isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(adminId) && request.auth.uid != adminId && isAdmin();
+    }
+
+    match /site_config/{configId} {
+      allow get: if configId == 'public';
+      allow list: if false;
+      allow create: if isVerifiedUser() && configId == 'public' && isValidSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedUser() && configId == 'public' && isValidSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName',
+          'phoneDisplay',
+          'phoneHref',
+          'whatsappRaw',
+          'facebookUrl',
+          'instagramUrl',
+          'tiktokUrl',
+          'mapsUrl',
+          'hiddenPortfolioIds',
+          'hiddenVideoIds',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /portfolio_items/{itemId} {
+      allow get: if isValidId(itemId) && (isAdmin() || (resource != null && existing().hidden == false));
+      allow list: if isAdmin() || existing().hidden == false;
+      allow create: if isVerifiedUser() && isValidId(itemId) && isValidPortfolioItem(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(itemId) && isValidPortfolioItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandLabel',
+          'category',
+          'shelvesCount',
+          'maxLoadKg',
+          'shapeStyle',
+          'accentColor',
+          'imageSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'dimensions',
+          'material',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(itemId) && isAdmin();
+    }
+
+    match /portfolio_videos/{videoId} {
+      allow get: if isValidId(videoId) && (isAdmin() || (resource != null && existing().hidden == false));
+      allow list: if isAdmin() || existing().hidden == false;
+      allow create: if isVerifiedUser() && isValidId(videoId) && isValidPortfolioVideo(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(videoId) && isValidPortfolioVideo(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'videoSrc',
+          'posterSrc',
+          'titleAr',
+          'titleFr',
+          'titleEn',
+          'categoryLabelAr',
+          'categoryLabelFr',
+          'categoryLabelEn',
+          'summaryAr',
+          'summaryFr',
+          'summaryEn',
+          'hidden',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(videoId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'adminNote',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(orderId) && isAdmin();
+    }
+
+    match /analytics_visits/{visitId} {
+      allow get: if isValidId(visitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) && isValidVisitEvent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(visitId) && isAdmin();
+    }
+  }
+}

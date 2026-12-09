@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express from 'express';
-import { attachSafeErrorHandler, createApiApp } from './api/[...route].ts';
+import { attachSafeErrorHandler, createApiApp } from './api/index.ts';
 
 dotenv.config();
 

@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BarChart3,
   CheckCircle2,
   ClipboardList,
@@ -9,6 +10,7 @@ import {
   Image as ImageIcon,
   KeyRound,
   Layers,
+  Link2,
   Lock,
   LogOut,
   MessageCircle,
@@ -16,12 +18,19 @@ import {
   RefreshCw,
   Save,
   Settings,
-  ShieldAlert,
+  Shield,
   ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   type ContactOverrides,
   type CustomPortfolioEntry,
@@ -39,7 +48,7 @@ interface AdminPageProps {
 type AdminTab = 'analytics' | 'orders' | 'upload' | 'catalog' | 'settings';
 type OrderStatus = 'new' | 'contacted' | 'in_production' | 'completed' | 'archived';
 
-interface OrderItem {
+interface OrderRecord {
   id: string;
   createdAt: string;
   brandName: string;
@@ -53,7 +62,7 @@ interface OrderItem {
   adminNote: string;
 }
 
-interface UploadedMedia {
+interface UploadedFileRecord {
   filename: string;
   url: string;
   kind: 'image' | 'video';
@@ -63,7 +72,13 @@ interface UploadedMedia {
   uploadedAt: string;
 }
 
-interface DashboardPayload {
+interface BackupFileInfo {
+  filename: string;
+  size: number;
+  createdAt: string;
+}
+
+interface DashboardData {
   analytics: {
     totalVisits: number;
     uniqueVisitors: number;
@@ -76,42 +91,53 @@ interface DashboardPayload {
       ts: string;
       page: string;
       lang: string;
-      device: 'mobile' | 'desktop';
+      device: string;
       visitorHash: string;
     }[];
   };
-  orders: OrderItem[];
-  uploads: UploadedMedia[];
+  orders: OrderRecord[];
+  uploads: UploadedFileRecord[];
   customPortfolio: CustomPortfolioEntry[];
   hiddenPortfolioIds: string[];
   customVideos: CustomVideoEntry[];
   hiddenVideoIds: string[];
   contactOverrides: ContactOverrides;
   envManagedPassword: boolean;
-  security?: {
+  security: {
     twoFactorEnabled: boolean;
     keyVersion: number;
-    backups: { filename: string; size: number; createdAt: string }[];
+    backups: BackupFileInfo[];
   };
 }
 
-interface AuthStatus {
-  needsSetup: boolean;
-  envManaged: boolean;
+interface PendingMedia {
+  url: string;
+  kind: 'image' | 'video';
+  label: string;
 }
+
+const TOKEN_STORAGE_KEY = 'wail_dico_admin_token';
+const EMAIL_STORAGE_KEY = 'wail_dico_admin_email';
 
 const ADMIN_COPY: Record<
   Language,
   {
     loginTitle: string;
     setupTitle: string;
-    setupDesc: string;
+    loginSubtitle: string;
+    setupSubtitle: string;
     emailLabel: string;
-    passLabel: string;
-    confirmPassLabel: string;
+    passwordLabel: string;
+    confirmPasswordLabel: string;
+    totpLabel: string;
     loginBtn: string;
     setupBtn: string;
+    signingInBtn: string;
+    retryBtn: string;
     backBtn: string;
+    serverUnreachableTitle: string;
+    serverUnreachableHint: string;
+    envManagedLoginHint: string;
     consoleTitle: string;
     logoutBtn: string;
     refreshBtn: string;
@@ -137,6 +163,10 @@ const ADMIN_COPY: Record<
     uploadHint: string;
     uploading: string;
     chooseFile: string;
+    urlOrTitle: string;
+    urlKindImage: string;
+    urlKindVideo: string;
+    urlApplyBtn: string;
     publishPhotoTitle: string;
     publishVideoTitle: string;
     titleAr: string;
@@ -148,38 +178,59 @@ const ADMIN_COPY: Record<
     summaryLabel: string;
     publishBtn: string;
     mediaLibraryTitle: string;
+    useForPublish: string;
     catalogPhotos: string;
     catalogVideos: string;
     searchPlaceholder: string;
     visibleLabel: string;
     hiddenLabel: string;
     settingsTitle: string;
-    passwordTitle: string;
-    currentPass: string;
-    newPass: string;
     saveSettings: string;
     savedOk: string;
+    securityTitle: string;
+    changePasswordTitle: string;
+    currentPasswordLabel: string;
+    newPasswordLabel: string;
+    updatePasswordBtn: string;
+    envPasswordNotice: string;
+    twoFaTitle: string;
+    twoFaEnabledBadge: string;
+    twoFaDisabledBadge: string;
+    setup2faBtn: string;
+    enable2faBtn: string;
+    disable2faBtn: string;
+    rotateKeysBtn: string;
+    backupsTitle: string;
+    createBackupBtn: string;
+    downloadJsonBackupBtn: string;
   }
 > = {
   ar: {
     loginTitle: 'دخول الإدارة — WAIL DICO',
-    setupTitle: 'إعداد كلمة مرور الإدارة (أول تشغيل)',
-    setupDesc: 'أدخل كلمة المرور لحساب الإدارة لحماية لوحة التحكم، ثم اضغط حفظ للدخول.',
+    setupTitle: 'إعداد كلمة مرور الإدارة لأول مرة',
+    loginSubtitle: 'أدخل بريد الإدارة الإلكتروني وكلمة المرور للدخول مباشرة إلى لوحة التحكم.',
+    setupSubtitle: 'لا توجد كلمة مرور مهيّأة بعد. أنشئ كلمة مرور الإدارة الآن (6 أحرف على الأقل).',
     emailLabel: 'البريد الإلكتروني للإدارة',
-    passLabel: 'كلمة المرور',
-    confirmPassLabel: 'تأكيد كلمة المرور',
+    passwordLabel: 'كلمة المرور',
+    confirmPasswordLabel: 'تأكيد كلمة المرور',
+    totpLabel: 'رمز التحقق الثنائي (6 أرقام أو رمز احتياطي)',
     loginBtn: 'دخول إلى لوحة الإدارة',
-    setupBtn: 'تعيين كلمة المرور والدخول',
+    setupBtn: 'إنشاء كلمة المرور والدخول',
+    signingInBtn: 'جاري التحقق...',
+    retryBtn: 'إعادة المحاولة',
     backBtn: 'العودة إلى الموقع',
+    serverUnreachableTitle: 'تنبيه: خادم الإدارة (/api) غير متصل على هذا الرابط',
+    serverUnreachableHint: 'تأكد من تشغيل الخادم أو إعادة نشر التحديث الأخير ثم اضغط إعادة المحاولة.',
+    envManagedLoginHint: 'كلمة المرور تتحقق من متغير البيئة ADMIN_PASSWORD في إعدادات الخادم (Secrets).',
     consoleTitle: 'لوحة التحكم الشاملة — WAIL DICO',
     logoutBtn: 'تسجيل الخروج',
     refreshBtn: 'تحديث',
     tabs: {
       analytics: 'تحليل الزوار',
       orders: 'الطلبات والرسائل',
-      upload: 'رفع صور وفيديوهات',
+      upload: 'رفع صور وفيديو',
       catalog: 'إدارة المعرض',
-      settings: 'إعدادات الموقع',
+      settings: 'الإعدادات والأمان',
     },
     kpiVisits: 'إجمالي الزيارات',
     kpiUnique: 'الزوار الفريدون',
@@ -204,10 +255,14 @@ const ADMIN_COPY: Record<
     saveBtn: 'حفظ',
     deleteBtn: 'حذف',
     waReply: 'مراسلة واتساب',
-    uploadTitle: 'رفع الصور والفيديوهات من جهازك',
-    uploadHint: 'يدعم الصور (JPG, PNG, WebP) والفيديو (MP4, WebM, MOV حتى 65 ميغابايت).',
+    uploadTitle: 'رفع ملف من جهازك أو إضافة رابط HTTPS',
+    uploadHint: 'يدعم الصور (JPG, PNG, WebP, GIF) والفيديو (MP4, WebM, MOV) حتى 65 ميغابايت.',
     uploading: 'جاري الرفع...',
-    chooseFile: 'اختر صورة أو فيديو للرفع',
+    chooseFile: 'اختر صورة أو فيديو من جهازك',
+    urlOrTitle: 'أو أضف رابط HTTPS مباشر للصورة أو الفيديو',
+    urlKindImage: 'صورة',
+    urlKindVideo: 'فيديو',
+    urlApplyBtn: 'متابعة للنشر',
     publishPhotoTitle: 'نشر الصورة في معرض الأعمال',
     publishVideoTitle: 'نشر الفيديو في قسم الفيديوهات',
     titleAr: 'العنوان بالعربية',
@@ -218,38 +273,59 @@ const ADMIN_COPY: Record<
     shelvesLabel: 'عدد الرفوف',
     summaryLabel: 'الوصف',
     publishBtn: 'نشر في الموقع الآن',
-    mediaLibraryTitle: 'الملفات المرفوعة في الخادم',
+    mediaLibraryTitle: 'مكتبة الملفات المرفوعة',
+    useForPublish: 'اختيار للنشر',
     catalogPhotos: 'إدارة الصور والمنتجات',
     catalogVideos: 'إدارة الفيديوهات',
     searchPlaceholder: 'بحث باسم المشروع أو العلامة...',
     visibleLabel: 'ظاهر بالموقع',
     hiddenLabel: 'مخفي',
     settingsTitle: 'معلومات الموقع والروابط الرسمية',
-    passwordTitle: 'تغيير كلمة مرور الإدارة',
-    currentPass: 'كلمة المرور الحالية',
-    newPass: 'كلمة المرور الجديدة',
     saveSettings: 'حفظ التغييرات على الموقع',
     savedOk: 'تم الحفظ وتحديث الموقع بنجاح',
+    securityTitle: 'الأمان وتغيير كلمة المرور والنسخ الاحتياطي',
+    changePasswordTitle: 'تغيير كلمة مرور الإدارة',
+    currentPasswordLabel: 'كلمة المرور الحالية',
+    newPasswordLabel: 'كلمة المرور الجديدة (6 أحرف على الأقل)',
+    updatePasswordBtn: 'تحديث كلمة المرور',
+    envPasswordNotice: 'كلمة مرور الإدارة مُدارة حالياً عبر متغير ADMIN_PASSWORD في إعدادات Secrets / الخادم. لتغييرها أو مطابقتها، عدّل ADMIN_PASSWORD في إعدادات المشروع ثم أعد التشغيل.',
+    twoFaTitle: 'التحقق الثنائي (2FA TOTP)',
+    twoFaEnabledBadge: 'مفعّل',
+    twoFaDisabledBadge: 'غير مفعّل',
+    setup2faBtn: 'توليد مفتاح 2FA',
+    enable2faBtn: 'تفعيل 2FA',
+    disable2faBtn: 'تعطيل 2FA',
+    rotateKeysBtn: 'تدوير مفاتيح الجلسة',
+    backupsTitle: 'النسخ الاحتياطية لبيانات الموقع',
+    createBackupBtn: 'إنشاء نسخة احتياطية على الخادم',
+    downloadJsonBackupBtn: 'تنزيل نسخة محلية (JSON)',
   },
   fr: {
-    loginTitle: 'Connexion Administration — WAIL DICO',
-    setupTitle: 'Configuration mot de passe Admin (1re fois)',
-    setupDesc: 'Définissez le mot de passe administrateur pour sécuriser l’accès au tableau de bord.',
-    emailLabel: 'E-mail Administrateur',
-    passLabel: 'Mot de passe',
-    confirmPassLabel: 'Confirmer le mot de passe',
-    loginBtn: 'Accéder à l’administration',
-    setupBtn: 'Enregistrer et ouvrir',
+    loginTitle: 'Administration — WAIL DICO',
+    setupTitle: 'Configuration initiale du mot de passe',
+    loginSubtitle: 'Entrez votre e-mail administrateur et votre mot de passe pour accéder au tableau de bord.',
+    setupSubtitle: 'Aucun mot de passe configuré. Créez le mot de passe administrateur (6 caractères minimum).',
+    emailLabel: 'E-mail administrateur',
+    passwordLabel: 'Mot de passe',
+    confirmPasswordLabel: 'Confirmer le mot de passe',
+    totpLabel: 'Code 2FA (6 chiffres ou code de secours)',
+    loginBtn: 'Accéder à la console',
+    setupBtn: 'Créer le mot de passe et entrer',
+    signingInBtn: 'Vérification...',
+    retryBtn: 'Réessayer',
     backBtn: 'Retour au site',
+    serverUnreachableTitle: 'Attention : le serveur d’administration (/api) est inaccessible',
+    serverUnreachableHint: 'Assurez-vous que le serveur est actif ou redéployez la dernière version, puis réessayez.',
+    envManagedLoginHint: 'Le mot de passe est vérifié via ADMIN_PASSWORD dans les variables du serveur (Secrets).',
     consoleTitle: 'Console d’Administration — WAIL DICO',
     logoutBtn: 'Déconnexion',
     refreshBtn: 'Actualiser',
     tabs: {
       analytics: 'Analytique Visiteurs',
       orders: 'Commandes Clients',
-      upload: 'Importer Photos & Vidéos',
+      upload: 'Médias & Vidéos',
       catalog: 'Gestion Catalogue',
-      settings: 'Paramètres Site',
+      settings: 'Paramètres & Sécurité',
     },
     kpiVisits: 'Visites Totales',
     kpiUnique: 'Visiteurs Uniques',
@@ -274,10 +350,14 @@ const ADMIN_COPY: Record<
     saveBtn: 'Enregistrer',
     deleteBtn: 'Supprimer',
     waReply: 'Contacter WhatsApp',
-    uploadTitle: 'Importer Photos & Vidéos depuis votre appareil',
-    uploadHint: 'Images (JPG, PNG, WebP) et Vidéos (MP4, WebM, MOV jusqu’à 65 Mo).',
+    uploadTitle: 'Importer un fichier ou lien HTTPS',
+    uploadHint: 'Photos (JPG, PNG, WebP, GIF) et vidéos (MP4, WebM, MOV) jusqu’à 65 Mo.',
     uploading: 'Import en cours...',
     chooseFile: 'Choisir une photo ou vidéo',
+    urlOrTitle: 'Ou coller un lien HTTPS direct',
+    urlKindImage: 'Photo',
+    urlKindVideo: 'Vidéo',
+    urlApplyBtn: 'Préparer publication',
     publishPhotoTitle: 'Publier dans la galerie réalisations',
     publishVideoTitle: 'Publier dans la section vidéos',
     titleAr: 'Titre (AR)',
@@ -288,29 +368,50 @@ const ADMIN_COPY: Record<
     shelvesLabel: 'Nombre d’étagères',
     summaryLabel: 'Description',
     publishBtn: 'Publier sur le site',
-    mediaLibraryTitle: 'Fichiers importés sur le serveur',
+    mediaLibraryTitle: 'Bibliothèque des fichiers importés',
+    useForPublish: 'Sélectionner',
     catalogPhotos: 'Gestion Photos & Modèles',
     catalogVideos: 'Gestion Vidéos',
     searchPlaceholder: 'Rechercher par titre ou marque...',
     visibleLabel: 'Visible',
     hiddenLabel: 'Masqué',
     settingsTitle: 'Coordonnées & Liens Officiels du Site',
-    passwordTitle: 'Changer le mot de passe Admin',
-    currentPass: 'Mot de passe actuel',
-    newPass: 'Nouveau mot de passe',
     saveSettings: 'Enregistrer les paramètres',
     savedOk: 'Modifications enregistrées sur le site',
+    securityTitle: 'Sécurité, Mot de passe & Sauvegardes',
+    changePasswordTitle: 'Changer le mot de passe',
+    currentPasswordLabel: 'Mot de passe actuel',
+    newPasswordLabel: 'Nouveau mot de passe (min. 6 caractères)',
+    updatePasswordBtn: 'Mettre à jour',
+    envPasswordNotice: 'Le mot de passe administrateur est géré par la variable serveur ADMIN_PASSWORD (Secrets). Modifiez-la dans les paramètres du projet pour la changer.',
+    twoFaTitle: 'Double authentification (2FA TOTP)',
+    twoFaEnabledBadge: 'Activée',
+    twoFaDisabledBadge: 'Désactivée',
+    setup2faBtn: 'Configurer 2FA',
+    enable2faBtn: 'Activer 2FA',
+    disable2faBtn: 'Désactiver 2FA',
+    rotateKeysBtn: 'Renouveler les clés de session',
+    backupsTitle: 'Sauvegardes du site',
+    createBackupBtn: 'Créer sauvegarde serveur',
+    downloadJsonBackupBtn: 'Télécharger sauvegarde (JSON)',
   },
   en: {
     loginTitle: 'Admin Sign In — WAIL DICO',
-    setupTitle: 'First-Run Admin Password Setup',
-    setupDesc: 'Choose a password to lock your admin dashboard before managing site content.',
+    setupTitle: 'First-Time Admin Password Setup',
+    loginSubtitle: 'Enter your administrator email and password to manage orders, gallery, and site settings.',
+    setupSubtitle: 'No admin password is set yet. Create your password (minimum 6 characters).',
     emailLabel: 'Admin Email',
-    passLabel: 'Password',
-    confirmPassLabel: 'Confirm Password',
-    loginBtn: 'Sign In to Dashboard',
-    setupBtn: 'Set Password & Enter',
+    passwordLabel: 'Password',
+    confirmPasswordLabel: 'Confirm Password',
+    totpLabel: '2FA Verification Code (6 digits or backup code)',
+    loginBtn: 'Sign In to Admin Console',
+    setupBtn: 'Set Password & Sign In',
+    signingInBtn: 'Verifying...',
+    retryBtn: 'Retry',
     backBtn: 'Back to Website',
+    serverUnreachableTitle: 'Notice: Admin API server (/api) is unreachable on this URL',
+    serverUnreachableHint: 'Ensure the backend server is running or redeploy the latest build, then click Retry.',
+    envManagedLoginHint: 'Password is verified against server environment secret ADMIN_PASSWORD.',
     consoleTitle: 'Full Admin Console — WAIL DICO',
     logoutBtn: 'Sign Out',
     refreshBtn: 'Refresh',
@@ -319,7 +420,7 @@ const ADMIN_COPY: Record<
       orders: 'Client Orders',
       upload: 'Upload Media',
       catalog: 'Catalog Control',
-      settings: 'Site Settings',
+      settings: 'Settings & Security',
     },
     kpiVisits: 'Total Page Views',
     kpiUnique: 'Unique Visitors',
@@ -344,10 +445,14 @@ const ADMIN_COPY: Record<
     saveBtn: 'Save',
     deleteBtn: 'Delete',
     waReply: 'WhatsApp Reply',
-    uploadTitle: 'Upload Photos & Videos from Your Device',
-    uploadHint: 'Supports JPG, PNG, WebP images and MP4, WebM, MOV videos up to 65 MB.',
+    uploadTitle: 'Upload Media or Add Direct HTTPS Link',
+    uploadHint: 'Supports images (JPG, PNG, WebP, GIF) and videos (MP4, WebM, MOV) up to 65 MB.',
     uploading: 'Uploading...',
     chooseFile: 'Select photo or video',
+    urlOrTitle: 'Or paste a direct HTTPS media URL',
+    urlKindImage: 'Image',
+    urlKindVideo: 'Video',
+    urlApplyBtn: 'Prepare to Publish',
     publishPhotoTitle: 'Publish Photo to Gallery',
     publishVideoTitle: 'Publish Video to Showcase',
     titleAr: 'Arabic Title',
@@ -358,25 +463,40 @@ const ADMIN_COPY: Record<
     shelvesLabel: 'Shelves Count',
     summaryLabel: 'Summary',
     publishBtn: 'Publish to Live Site',
-    mediaLibraryTitle: 'Server Media Library',
+    mediaLibraryTitle: 'Uploaded Media Library',
+    useForPublish: 'Select to Publish',
     catalogPhotos: 'Photos & Builds Control',
     catalogVideos: 'Videos Control',
     searchPlaceholder: 'Search by title or brand...',
     visibleLabel: 'Visible',
     hiddenLabel: 'Hidden',
     settingsTitle: 'Live Site Contact & Official Links',
-    passwordTitle: 'Change Admin Password',
-    currentPass: 'Current Password',
-    newPass: 'New Password',
     saveSettings: 'Save Site Changes',
     savedOk: 'Changes saved and published live',
+    securityTitle: 'Security, Password & Backups',
+    changePasswordTitle: 'Change Admin Password',
+    currentPasswordLabel: 'Current Password',
+    newPasswordLabel: 'New Password (min 6 chars)',
+    updatePasswordBtn: 'Update Password',
+    envPasswordNotice: 'Admin password is currently managed by the server secret ADMIN_PASSWORD. Update it in project Secrets / Environment Variables and restart.',
+    twoFaTitle: 'Two-Factor Authentication (2FA TOTP)',
+    twoFaEnabledBadge: 'Enabled',
+    twoFaDisabledBadge: 'Disabled',
+    setup2faBtn: 'Generate 2FA Secret',
+    enable2faBtn: 'Enable 2FA',
+    disable2faBtn: 'Disable 2FA',
+    rotateKeysBtn: 'Rotate Session Keys',
+    backupsTitle: 'Site Data Backups',
+    createBackupBtn: 'Create Server Backup',
+    downloadJsonBackupBtn: 'Download Local Backup (JSON)',
   },
 };
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1048576).toFixed(2)} MB`;
+function formatWhatsappPhone(rawPhone: string): string {
+  const digits = rawPhone.replace(/\D/g, '');
+  if (digits.startsWith('00')) return digits.slice(2);
+  if (digits.startsWith('0') && digits.length === 10) return `213${digits.slice(1)}`;
+  return digits;
 }
 
 export function AdminPage({ lang, onBackHome }: AdminPageProps) {
@@ -389,36 +509,46 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   } = useSiteData();
   const t = ADMIN_COPY[lang];
 
-  const [authStatus, setAuthStatus] = useState<AuthStatus>({
-    needsSetup: false,
-    envManaged: false,
-  });
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [token, setToken] = useState<string | null>(null);
-  const [authedEmail, setAuthedEmail] = useState('');
+  const [token, setToken] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || '' : '',
+  );
+  const [sessionEmail, setSessionEmail] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.sessionStorage.getItem(EMAIL_STORAGE_KEY) || '' : '',
+  );
+
+  const [authStatus, setAuthStatus] = useState<{
+    needsSetup: boolean;
+    envManaged: boolean;
+  } | null>(null);
+  const [serverUnreachable, setServerUnreachable] = useState(false);
+  const [serverUnreachableReason, setServerUnreachableReason] = useState('');
+
+  // Login / setup form state (always blank by default — never prefilled)
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpLoginCode, setTotpLoginCode] = useState('');
-  const [showPass, setShowPass] = useState(false);
-  const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
-  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [loadingDash, setLoadingDash] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [actionErr, setActionErr] = useState('');
 
-  // Orders filter + draft notes
+  // Orders
   const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
-  // Media upload & publish form
+  // Media upload / publish
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState('');
-  const [selectedMedia, setSelectedMedia] = useState<UploadedMedia | null>(null);
+  const [directUrlInput, setDirectUrlInput] = useState('');
+  const [directUrlKind, setDirectUrlKind] = useState<'image' | 'video'>('image');
+  const [selectedMedia, setSelectedMedia] = useState<PendingMedia | null>(null);
   const [pubTitleAr, setPubTitleAr] = useState('');
   const [pubTitleFr, setPubTitleFr] = useState('');
   const [pubBrand, setPubBrand] = useState('WAIL DICO');
@@ -430,7 +560,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   // Catalog search
   const [catalogSearch, setCatalogSearch] = useState('');
 
-  // Contact settings form
+  // Contact overrides
   const [brandNameDraft, setBrandNameDraft] = useState('');
   const [phoneDraft, setPhoneDraft] = useState('');
   const [whatsappDraft, setWhatsappDraft] = useState('');
@@ -439,15 +569,24 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   const [igDraft, setIgDraft] = useState('');
   const [tiktokDraft, setTiktokDraft] = useState('');
 
-  // Password change & advanced security controls
-  const [currPass, setCurrPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [passMsg, setPassMsg] = useState('');
-  const [twoFaDraft, setTwoFaDraft] = useState<{ secret: string; otpauthUri: string } | null>(null);
-  const [twoFaVerifyCode, setTwoFaVerifyCode] = useState('');
+  // Security actions
+  const [curPassDraft, setCurPassDraft] = useState('');
+  const [newPassDraft, setNewPassDraft] = useState('');
+  const [pending2faSecret, setPending2faSecret] = useState('');
+  const [pending2faUri, setPending2faUri] = useState('');
+  const [twoFaConfirmCode, setTwoFaConfirmCode] = useState('');
   const [twoFaDisableCode, setTwoFaDisableCode] = useState('');
   const [backupCodesOnce, setBackupCodesOnce] = useState<string[]>([]);
-  const [secMsg, setSecMsg] = useState('');
+
+  const clearSession = useCallback(() => {
+    setToken('');
+    setSessionEmail('');
+    setDashboard(null);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(EMAIL_STORAGE_KEY);
+    }
+  }, []);
 
   const flashFeedback = useCallback((msg: string) => {
     setActionErr('');
@@ -465,72 +604,92 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
             ? 'Échec de l’opération. Veuillez réessayer.'
             : 'Operation failed. Please try again.';
       setActionErr(msg || fallback);
-      window.setTimeout(() => setActionErr(''), 5000);
+      window.setTimeout(() => setActionErr(''), 5500);
     },
     [lang],
   );
 
-  const [serverUnreachable, setServerUnreachable] = useState(false);
-
-  const loadAuthStatus = useCallback(async () => {
-    setStatusLoading(true);
+  const checkAuthStatus = useCallback(async () => {
     setServerUnreachable(false);
+    setServerUnreachableReason('');
     try {
-      const res = await fetch('/api/admin/auth-status');
+      const res = await fetch('/api/admin/auth-status', { cache: 'no-store' });
       const ct = (res.headers.get('content-type') || '').toLowerCase();
-      if (res.ok && ct.includes('application/json')) {
-        const data = (await res.json()) as AuthStatus;
-        setAuthStatus(data);
-      } else {
+      if (!res.ok || !ct.includes('application/json')) {
         setServerUnreachable(true);
+        setServerUnreachableReason(`HTTP ${res.status} · ${ct || 'no content-type'}`);
+        return;
       }
-    } catch {
+      const data = (await res.json()) as {
+        needsSetup?: boolean;
+        envManaged?: boolean;
+      };
+      setAuthStatus({
+        needsSetup: Boolean(data.needsSetup),
+        envManaged: Boolean(data.envManaged),
+      });
+    } catch (err) {
       setServerUnreachable(true);
-    } finally {
-      setStatusLoading(false);
+      setServerUnreachableReason(err instanceof Error ? err.message : 'Network error');
     }
   }, []);
 
   useEffect(() => {
-    void loadAuthStatus();
-  }, [loadAuthStatus]);
+    void checkAuthStatus();
+  }, [checkAuthStatus]);
 
-  const fetchDashboard = useCallback(
-    async (bearer: string) => {
-      setLoadingDash(true);
-      try {
-        const res = await fetch('/api/admin/dashboard', {
-          headers: { Authorization: `Bearer ${bearer}` },
-        });
-        if (res.status === 401) {
-          setToken(null);
-          return;
-        }
-        if (!res.ok) return;
-        const data = (await res.json()) as DashboardPayload;
-        setDashboard(data);
-        const drafts: Record<string, string> = {};
-        for (const o of data.orders) {
-          drafts[o.id] = o.adminNote || '';
-        }
-        setNoteDrafts(drafts);
-        setBrandNameDraft(data.contactOverrides.brandName || contact.brandName);
-        setPhoneDraft(data.contactOverrides.phoneDisplay || contact.phoneDisplay);
-        setWhatsappDraft(data.contactOverrides.whatsappRaw || contact.whatsappRaw);
-        setMapsDraft(data.contactOverrides.mapsUrl || contact.mapsUrl);
-        setFbDraft(data.contactOverrides.facebookUrl || contact.facebookUrl);
-        setIgDraft(data.contactOverrides.instagramUrl || contact.instagramUrl);
-        setTiktokDraft(data.contactOverrides.tiktokUrl || contact.tiktokUrl);
-      } finally {
-        setLoadingDash(false);
+  const apiFetch = useCallback(
+    async (url: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
       }
+      const res = await fetch(url, { ...init, headers });
+      if (res.status === 401) {
+        clearSession();
+      }
+      return res;
     },
-    [contact],
+    [token, clearSession],
   );
+
+  const fetchDashboard = useCallback(async () => {
+    if (!token) return;
+    setLoadingDash(true);
+    try {
+      const res = await apiFetch('/api/admin/dashboard', { cache: 'no-store' });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.status === 401) {
+        return;
+      }
+      if (!res.ok || !ct.includes('application/json')) {
+        flashError();
+        return;
+      }
+      const data = (await res.json()) as DashboardData;
+      setDashboard(data);
+      const drafts: Record<string, string> = {};
+      for (const o of data.orders) {
+        drafts[o.id] = o.adminNote || '';
+      }
+      setNoteDrafts(drafts);
+      setBrandNameDraft(data.contactOverrides.brandName || contact.brandName);
+      setPhoneDraft(data.contactOverrides.phoneDisplay || contact.phoneDisplay);
+      setWhatsappDraft(data.contactOverrides.whatsappRaw || contact.whatsappRaw);
+      setMapsDraft(data.contactOverrides.mapsUrl || contact.mapsUrl);
+      setFbDraft(data.contactOverrides.facebookUrl || contact.facebookUrl);
+      setIgDraft(data.contactOverrides.instagramUrl || contact.instagramUrl);
+      setTiktokDraft(data.contactOverrides.tiktokUrl || contact.tiktokUrl);
+    } catch {
+      flashError();
+    } finally {
+      setLoadingDash(false);
+    }
+  }, [token, apiFetch, contact, flashError]);
 
   useEffect(() => {
     if (token) {
-      void Promise.all([fetchDashboard(token), ensureCatalogLoaded()]);
+      void Promise.all([fetchDashboard(), ensureCatalogLoaded()]);
     }
   }, [token, fetchDashboard, ensureCatalogLoaded]);
 
@@ -538,84 +697,141 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     e.preventDefault();
     setAuthError('');
 
-    if (authStatus.needsSetup && passwordInput !== confirmPasswordInput) {
+    const cleanEmail = emailInput.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
       setAuthError(
         lang === 'ar'
-          ? 'كلمتا المرور غير متطابقتين.'
+          ? 'يرجى إدخال البريد الإلكتروني الصحيح.'
           : lang === 'fr'
-            ? 'Les mots de passe ne correspondent pas.'
-            : 'Passwords do not match.',
+            ? 'Veuillez saisir une adresse e-mail valide.'
+            : 'Please enter a valid email address.',
       );
       return;
     }
 
-    setAuthBusy(true);
-    try {
-      const endpoint = authStatus.needsSetup ? '/api/admin/setup' : '/api/admin/login';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: emailInput.trim(),
-          password: passwordInput,
-          totpCode: requires2fa ? totpLoginCode.trim() : undefined,
-        }),
-      });
-      const ct = (res.headers.get('content-type') || '').toLowerCase();
-      if (!ct.includes('application/json')) {
-        setServerUnreachable(true);
+    if (!passwordInput) {
+      setAuthError(
+        lang === 'ar'
+          ? 'يرجى إدخال كلمة المرور.'
+          : lang === 'fr'
+            ? 'Veuillez saisir le mot de passe.'
+            : 'Please enter your password.',
+      );
+      return;
+    }
+
+    const isSetup = Boolean(authStatus?.needsSetup);
+    if (isSetup) {
+      if (passwordInput.length < 6) {
         setAuthError(
           lang === 'ar'
-            ? `خادم الإدارة غير متصل حالياً على هذا الرابط (HTTP ${res.status} — تأكد من إعادة نشر آخر تحديث).`
+            ? 'يجب أن تكون كلمة المرور 6 أحرف على الأقل.'
             : lang === 'fr'
-              ? `Le serveur d’administration (/api) ne répond pas (HTTP ${res.status}).`
-              : `Admin API server (/api) returned unexpected response (HTTP ${res.status}).`,
+              ? 'Le mot de passe doit contenir au moins 6 caractères.'
+              : 'Password must be at least 6 characters.',
         );
         return;
       }
+      if (passwordInput !== confirmPasswordInput) {
+        setAuthError(
+          lang === 'ar'
+            ? 'كلمتا المرور غير متطابقتين.'
+            : lang === 'fr'
+              ? 'Les mots de passe ne correspondent pas.'
+              : 'Passwords do not match.',
+        );
+        return;
+      }
+    }
+
+    setAuthBusy(true);
+    try {
+      const endpoint = isSetup ? '/api/admin/setup' : '/api/admin/login';
+      const payload = isSetup
+        ? { email: cleanEmail, password: passwordInput }
+        : {
+            email: cleanEmail,
+            password: passwordInput,
+            ...(requires2fa && totpLoginCode.trim() ? { totpCode: totpLoginCode.trim() } : {}),
+          };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setServerUnreachable(true);
+        setServerUnreachableReason(`HTTP ${res.status} · ${ct || 'no content-type'}`);
+        return;
+      }
+
       const data = (await res.json()) as {
         token?: string;
         email?: string;
         requires2fa?: boolean;
         error?: string;
       };
+
       if (data.requires2fa && !data.token) {
         setRequires2fa(true);
-        if (data.error) setAuthError(data.error);
+        if (!res.ok && data.error) {
+          setAuthError(data.error);
+        }
         return;
       }
+
       if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Authentication failed');
+        if (res.status === 409) {
+          await checkAuthStatus();
+        }
+        setAuthError(
+          data.error ||
+            (lang === 'ar'
+              ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+              : lang === 'fr'
+                ? 'E-mail ou mot de passe incorrect.'
+                : 'Invalid email or password.'),
+        );
         return;
       }
-      setAuthedEmail(data.email || emailInput.trim());
-      setEmailInput('');
+
+      const authedEmail = data.email || cleanEmail;
+      setToken(data.token);
+      setSessionEmail(authedEmail);
       setPasswordInput('');
       setConfirmPasswordInput('');
-      setRequires2fa(false);
       setTotpLoginCode('');
-      setToken(data.token);
-      setAuthStatus((prev) => ({ ...prev, needsSetup: false }));
-    } catch {
-      setAuthError(
-        lang === 'ar'
-          ? 'تعذر الاتصال بالخادم. يرجى التحقق من الاتصال والمحاولة مجدداً.'
-          : 'Network error while contacting server',
-      );
+      setRequires2fa(false);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+        window.sessionStorage.setItem(EMAIL_STORAGE_KEY, authedEmail);
+      }
+    } catch (err) {
+      setServerUnreachable(true);
+      setServerUnreachableReason(err instanceof Error ? err.message : 'Network error');
     } finally {
       setAuthBusy(false);
     }
   };
 
-  const handleOrderUpdate = async (id: string, status: OrderStatus, adminNote: string) => {
-    if (!token) return;
+  const handleSignOut = async () => {
     try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
+      await apiFetch('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // Clear local session regardless
+    }
+    clearSession();
+    setAuthError('');
+  };
+
+  const handleOrderUpdate = async (id: string, status: OrderStatus, adminNote: string) => {
+    try {
+      const res = await apiFetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, adminNote }),
       });
       if (!res.ok) {
@@ -623,24 +839,23 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         return;
       }
       flashFeedback(t.savedOk);
-      await fetchDashboard(token);
+      await fetchDashboard();
     } catch {
       flashError();
     }
   };
 
   const handleOrderDelete = async (id: string) => {
-    if (!token) return;
     try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         flashError();
         return;
       }
-      await fetchDashboard(token);
+      flashFeedback(t.savedOk);
+      await fetchDashboard();
     } catch {
       flashError();
     }
@@ -649,82 +864,139 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !token) return;
+    if (!file) return;
 
     setUploadErr('');
     setUploading(true);
     try {
-      const res = await fetch('/api/admin/upload', {
+      const res = await apiFetch('/api/admin/upload', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': file.type || 'application/octet-stream',
           'X-Upload-Filename': encodeURIComponent(file.name),
         },
         body: file,
       });
-      const data = (await res.json()) as UploadedMedia & { error?: string };
-      if (!res.ok || !data.url) {
-        setUploadErr(data.error || 'Upload failed');
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setUploadErr(
+          lang === 'ar'
+            ? 'تعذر الوصول إلى نقطة الرفع (/api/admin/upload).'
+            : 'Upload endpoint (/api/admin/upload) returned an unexpected response.',
+        );
         return;
       }
-      setSelectedMedia(data);
+      const data = (await res.json()) as {
+        url?: string;
+        kind?: 'image' | 'video';
+        originalName?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.url) {
+        setUploadErr(data.error || 'Upload failed.');
+        return;
+      }
+      setSelectedMedia({
+        url: data.url,
+        kind: data.kind === 'video' ? 'video' : 'image',
+        label: data.originalName || file.name,
+      });
       flashFeedback(t.savedOk);
-      await fetchDashboard(token);
+      await fetchDashboard();
     } catch {
-      setUploadErr('Upload failed');
+      setUploadErr(
+        lang === 'ar'
+          ? 'حدث خطأ أثناء رفع الملف.'
+          : lang === 'fr'
+            ? 'Erreur lors de l’envoi du fichier.'
+            : 'File upload failed.',
+      );
     } finally {
       setUploading(false);
     }
   };
 
+  const handleDeleteUpload = async (filename: string) => {
+    try {
+      const res = await apiFetch(`/api/admin/uploads/${encodeURIComponent(filename)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
+      flashFeedback(t.savedOk);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
+    } catch {
+      flashError();
+    }
+  };
+
+  const handleApplyDirectUrl = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setUploadErr('');
+    const trimmed = directUrlInput.trim();
+    if (!trimmed) return;
+    if (!trimmed.startsWith('/uploads/') && !trimmed.startsWith('/assets/')) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:') {
+          setUploadErr(
+            lang === 'ar' ? 'يجب أن يبدأ الرابط بـ https://' : 'URL must start with https://',
+          );
+          return;
+        }
+      } catch {
+        setUploadErr(lang === 'ar' ? 'الرابط غير صالح.' : 'Invalid URL format.');
+        return;
+      }
+    }
+    setSelectedMedia({
+      url: trimmed,
+      kind: directUrlKind,
+      label: trimmed,
+    });
+    setDirectUrlInput('');
+  };
+
   const handlePublishSelected = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!token || !selectedMedia) return;
+    if (!selectedMedia) return;
 
     try {
-      if (selectedMedia.kind === 'image') {
-        const res = await fetch('/api/admin/portfolio', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
-            titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
-            brandLabel: pubBrand || 'WAIL DICO',
-            category: pubCategory,
-            dimensions: pubDimensions,
-            shelvesCount: pubShelves,
-            summaryAr: pubSummary,
-            summaryFr: pubSummary,
-            imageSrc: selectedMedia.url,
-          }),
-        });
-        if (!res.ok) {
-          flashError();
-          return;
-        }
-      } else {
-        const res = await fetch('/api/admin/videos', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            titleAr: pubTitleAr || pubTitleFr || selectedMedia.originalName,
-            titleFr: pubTitleFr || pubTitleAr || selectedMedia.originalName,
-            summaryAr: pubSummary,
-            summaryFr: pubSummary,
-            videoSrc: selectedMedia.url,
-          }),
-        });
-        if (!res.ok) {
-          flashError();
-          return;
-        }
+      const endpoint =
+        selectedMedia.kind === 'image' ? '/api/admin/portfolio' : '/api/admin/videos';
+      const body =
+        selectedMedia.kind === 'image'
+          ? {
+              titleAr: pubTitleAr || pubTitleFr || 'WAIL DICO',
+              titleFr: pubTitleFr || pubTitleAr || 'WAIL DICO',
+              brandLabel: pubBrand || 'WAIL DICO',
+              category: pubCategory,
+              dimensions: pubDimensions,
+              shelvesCount: pubShelves,
+              summaryAr: pubSummary,
+              summaryFr: pubSummary,
+              imageSrc: selectedMedia.url,
+            }
+          : {
+              titleAr: pubTitleAr || pubTitleFr || 'WAIL DICO',
+              titleFr: pubTitleFr || pubTitleAr || 'WAIL DICO',
+              summaryAr: pubSummary,
+              summaryFr: pubSummary,
+              videoSrc: selectedMedia.url,
+            };
+
+      const res = await apiFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        flashError(errData.error);
+        return;
       }
 
       setPubTitleAr('');
@@ -732,101 +1004,79 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       setPubSummary('');
       setSelectedMedia(null);
       flashFeedback(t.savedOk);
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
-    } catch {
-      flashError();
-    }
-  };
-
-  const handleDeleteUpload = async (filename: string) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`/api/admin/uploads/${encodeURIComponent(filename)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        flashError();
-        return;
-      }
-      if (selectedMedia?.filename === filename) setSelectedMedia(null);
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
     } catch {
       flashError();
     }
   };
 
   const handleTogglePortfolioVisibility = async (id: string, currentlyHidden: boolean) => {
-    if (!token) return;
     try {
-      const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}/visibility`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+      const res = await apiFetch(
+        `/api/admin/portfolio/${encodeURIComponent(id)}/visibility`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hidden: !currentlyHidden }),
         },
-        body: JSON.stringify({ hidden: !currentlyHidden }),
-      });
+      );
       if (!res.ok) {
         flashError();
         return;
       }
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
     } catch {
       flashError();
     }
   };
 
   const handleDeleteCustomPortfolio = async (id: string) => {
-    if (!token) return;
     try {
-      const res = await fetch(`/api/admin/portfolio/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/admin/portfolio/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         flashError();
         return;
       }
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      flashFeedback(t.savedOk);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
     } catch {
       flashError();
     }
   };
 
   const handleToggleVideoVisibility = async (id: string, currentlyHidden: boolean) => {
-    if (!token) return;
     try {
-      const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}/visibility`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+      const res = await apiFetch(
+        `/api/admin/videos/${encodeURIComponent(id)}/visibility`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hidden: !currentlyHidden }),
         },
-        body: JSON.stringify({ hidden: !currentlyHidden }),
-      });
+      );
       if (!res.ok) {
         flashError();
         return;
       }
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
     } catch {
       flashError();
     }
   };
 
   const handleDeleteCustomVideo = async (id: string) => {
-    if (!token) return;
     try {
-      const res = await fetch(`/api/admin/videos/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/admin/videos/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         flashError();
         return;
       }
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      flashFeedback(t.savedOk);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
     } catch {
       flashError();
     }
@@ -834,22 +1084,18 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
   const handleSaveSettings = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!token) return;
     try {
-      const res = await fetch('/api/admin/contact', {
+      const res = await apiFetch('/api/admin/contact', {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          brandName: brandNameDraft,
-          phoneDisplay: phoneDraft,
-          whatsappRaw: whatsappDraft,
-          mapsUrl: mapsDraft,
-          facebookUrl: fbDraft,
-          instagramUrl: igDraft,
-          tiktokUrl: tiktokDraft,
+          brandName: brandNameDraft.trim(),
+          phoneDisplay: phoneDraft.trim(),
+          whatsappRaw: whatsappDraft.replace(/\D/g, ''),
+          mapsUrl: mapsDraft.trim(),
+          facebookUrl: fbDraft.trim(),
+          instagramUrl: igDraft.trim(),
+          tiktokUrl: tiktokDraft.trim(),
         }),
       });
       if (!res.ok) {
@@ -857,7 +1103,21 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         return;
       }
       flashFeedback(t.savedOk);
-      await Promise.all([fetchDashboard(token), refreshSiteState()]);
+      await Promise.all([fetchDashboard(), refreshSiteState()]);
+    } catch {
+      flashError();
+    }
+  };
+
+  const handleResetAnalytics = async () => {
+    try {
+      const res = await apiFetch('/api/admin/analytics/reset', { method: 'POST' });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
+      flashFeedback(t.savedOk);
+      await fetchDashboard();
     } catch {
       flashError();
     }
@@ -865,172 +1125,138 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
   const handleChangePassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!token) return;
-    setPassMsg('');
+    if (newPassDraft.length < 6) {
+      flashError(
+        lang === 'ar' ? 'كلمة المرور الجديدة قصيرة جداً.' : 'New password must be >= 6 chars.',
+      );
+      return;
+    }
     try {
-      const res = await fetch('/api/admin/change-password', {
+      const res = await apiFetch('/api/admin/change-password', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ currentPassword: currPass, newPassword: newPass }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: curPassDraft,
+          newPassword: newPassDraft,
+        }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (res.ok) {
-        setCurrPass('');
-        setNewPass('');
-        setPassMsg(t.savedOk);
-      } else {
-        setPassMsg(data.error || 'Error');
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        flashError(data.error);
+        return;
       }
+      setCurPassDraft('');
+      setNewPassDraft('');
+      flashFeedback(t.savedOk);
     } catch {
-      setPassMsg('Network error');
+      flashError();
     }
   };
 
-  const handleResetAnalytics = async () => {
-    if (!token) return;
+  const handleStart2faSetup = async () => {
     try {
-      const res = await fetch('/api/admin/analytics/reset', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        flashError();
+      const res = await apiFetch('/api/admin/2fa/setup', { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as {
+        secret?: string;
+        otpauthUri?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.secret) {
+        flashError(data.error);
         return;
       }
-      await fetchDashboard(token);
+      setPending2faSecret(data.secret);
+      setPending2faUri(data.otpauthUri || '');
+    } catch {
+      flashError();
+    }
+  };
+
+  const handleEnable2fa = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch('/api/admin/2fa/enable', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: twoFaConfirmCode.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        backupCodes?: string[];
+        error?: string;
+      };
+      if (!res.ok) {
+        flashError(data.error);
+        return;
+      }
+      setPending2faSecret('');
+      setPending2faUri('');
+      setTwoFaConfirmCode('');
+      setBackupCodesOnce(data.backupCodes ?? []);
+      flashFeedback(t.savedOk);
+      await fetchDashboard();
+    } catch {
+      flashError();
+    }
+  };
+
+  const handleDisable2fa = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch('/api/admin/2fa/disable', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: twoFaDisableCode.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        flashError(data.error);
+        return;
+      }
+      setTwoFaDisableCode('');
+      setBackupCodesOnce([]);
+      flashFeedback(t.savedOk);
+      await fetchDashboard();
     } catch {
       flashError();
     }
   };
 
   const handleRotateKeys = async () => {
-    if (!token) return;
-    setSecMsg('');
     try {
-      const res = await fetch('/api/admin/rotate-keys', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = (await res.json()) as { ok?: boolean; token?: string; keyVersion?: number; error?: string };
-      if (res.ok && data.token) {
-        setToken(data.token);
-        setSecMsg(
-          lang === 'ar'
-            ? `تم تدوير مفتاح الجلسات (الإصدار ${data.keyVersion ?? ''}) وإبطال كل الجلسات السابقة.`
-            : `Session key rotated (v${data.keyVersion ?? ''}). Previous sessions revoked.`,
-        );
-        await fetchDashboard(data.token);
-      } else {
-        setSecMsg(data.error || 'Key rotation failed');
-      }
-    } catch {
-      setSecMsg('Network error');
-    }
-  };
-
-  const handleSetup2fa = async () => {
-    if (!token) return;
-    setSecMsg('');
-    setBackupCodesOnce([]);
-    try {
-      const res = await fetch('/api/admin/2fa/setup', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = (await res.json()) as { secret?: string; otpauthUri?: string; error?: string };
-      if (res.ok && data.secret && data.otpauthUri) {
-        setTwoFaDraft({ secret: data.secret, otpauthUri: data.otpauthUri });
-      } else {
-        setSecMsg(data.error || 'Failed to initialize 2FA');
-      }
-    } catch {
-      setSecMsg('Network error');
-    }
-  };
-
-  const handleEnable2fa = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!token) return;
-    setSecMsg('');
-    try {
-      const res = await fetch('/api/admin/2fa/enable', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ code: twoFaVerifyCode.trim() }),
-      });
-      const data = (await res.json()) as { ok?: boolean; backupCodes?: string[]; error?: string };
-      if (res.ok) {
-        setTwoFaDraft(null);
-        setTwoFaVerifyCode('');
-        setBackupCodesOnce(data.backupCodes ?? []);
-        setSecMsg(t.savedOk);
-        await fetchDashboard(token);
-      } else {
-        setSecMsg(data.error || 'Invalid verification code');
-      }
-    } catch {
-      setSecMsg('Network error');
-    }
-  };
-
-  const handleDisable2fa = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!token) return;
-    setSecMsg('');
-    try {
-      const res = await fetch('/api/admin/2fa/disable', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ code: twoFaDisableCode.trim() }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (res.ok) {
-        setTwoFaDisableCode('');
-        setBackupCodesOnce([]);
-        setSecMsg(t.savedOk);
-        await fetchDashboard(token);
-      } else {
-        setSecMsg(data.error || 'Invalid 2FA code');
-      }
-    } catch {
-      setSecMsg('Network error');
-    }
-  };
-
-  const handleCreateBackup = async () => {
-    if (!token) return;
-    setSecMsg('');
-    try {
-      const res = await fetch('/api/admin/backups', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        flashError();
+      const res = await apiFetch('/api/admin/rotate-keys', { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+      if (!res.ok || !data.token) {
+        flashError(data.error);
         return;
       }
+      setToken(data.token);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+      }
       flashFeedback(t.savedOk);
-      await fetchDashboard(token);
+      await fetchDashboard();
     } catch {
       flashError();
     }
   };
 
-  const handleDownloadBackup = async (filename: string) => {
-    if (!token) return;
+  const handleCreateServerBackup = async () => {
     try {
-      const res = await fetch(`/api/admin/backups/${encodeURIComponent(filename)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch('/api/admin/backups', { method: 'POST' });
+      if (!res.ok) {
+        flashError();
+        return;
+      }
+      flashFeedback(t.savedOk);
+      await fetchDashboard();
+    } catch {
+      flashError();
+    }
+  };
+
+  const handleDownloadServerBackup = async (filename: string) => {
+    try {
+      const res = await apiFetch(`/api/admin/backups/${encodeURIComponent(filename)}`);
       if (!res.ok) {
         flashError();
         return;
@@ -1049,6 +1275,28 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     }
   };
 
+  const handleDownloadJsonBackup = () => {
+    if (!dashboard) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      orders: dashboard.orders,
+      customPortfolio: dashboard.customPortfolio,
+      customVideos: dashboard.customVideos,
+      hiddenPortfolioIds: dashboard.hiddenPortfolioIds,
+      hiddenVideoIds: dashboard.hiddenVideoIds,
+      contactOverrides: dashboard.contactOverrides,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wail-dico-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const dailySeries = useMemo(() => {
     const byDay = dashboard?.analytics.byDay ?? {};
     const days: { date: string; count: number }[] = [];
@@ -1064,7 +1312,6 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     [dailySeries],
   );
 
-  // Catalog combined list for admin management
   const catalogPhotos = useMemo(() => {
     const hiddenSet = new Set(dashboard?.hiddenPortfolioIds ?? []);
     const custom = (dashboard?.customPortfolio ?? []).map((c) => ({
@@ -1110,10 +1357,11 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     return [...custom, ...builtin];
   }, [dashboard, lang, rawBuiltinVideos]);
 
-  // 1. Auth Gate Screen
+  // 1. Auth Gate Screen (Email + Password only, NO Google Sign-In)
   if (!token) {
+    const isSetup = Boolean(authStatus?.needsSetup);
     return (
-      <section className="flex min-h-[75vh] items-center justify-center bg-[#070709] px-4 py-16 text-[#F5F3EE]">
+      <section className="flex min-h-[78vh] items-center justify-center bg-[#070709] px-4 py-14 text-[#F5F3EE]">
         <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#101015] p-6 sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-400/10 text-amber-400">
@@ -1121,158 +1369,158 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
             </div>
             <div>
               <h1 className="font-editorial text-2xl font-semibold text-white">
-                {authStatus.needsSetup ? t.setupTitle : t.loginTitle}
+                {isSetup ? t.setupTitle : t.loginTitle}
               </h1>
             </div>
           </div>
 
-          {serverUnreachable && !statusLoading && (
-            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-red-500/35 bg-red-950/50 px-3.5 py-2.5 text-xs leading-relaxed text-red-200">
-              <p>
-                {lang === 'ar'
-                  ? 'تنبيه: هذا الرابط يعرض الواجهة فقط بدون خادم الإدارة (/api). أعد نشر التحديث الأخير أو حاول إعادة الاتصال.'
-                  : lang === 'fr'
-                    ? 'Alerte : le serveur backend (/api) ne répond pas sur ce domaine. Redéployez ou réessayez.'
-                    : 'Notice: Backend API (/api) is not active on this host. Redeploy or retry connection.'}
-              </p>
+          <p className="mt-4 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            {isSetup ? t.setupSubtitle : t.loginSubtitle}
+          </p>
+
+          {serverUnreachable && (
+            <div className="mt-5 space-y-2.5 rounded-xl border border-red-500/40 bg-red-950/50 p-4 text-xs leading-relaxed text-red-100">
+              <div className="flex items-start gap-2 font-bold text-red-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t.serverUnreachableTitle}</span>
+              </div>
+              <p className="text-red-200/80">{t.serverUnreachableHint}</p>
+              {serverUnreachableReason && (
+                <p dir="ltr" className="font-mono-nums text-[11px] text-red-300/80">
+                  {serverUnreachableReason}
+                </p>
+              )}
               <button
                 type="button"
-                onClick={() => void loadAuthStatus()}
-                className="inline-flex w-fit items-center gap-1.5 rounded-md border border-red-400/40 bg-red-500/15 px-3 py-1 font-bold text-red-100 hover:bg-red-500/25"
+                onClick={() => void checkAuthStatus()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/20 px-3 py-1.5 font-bold text-white hover:bg-red-500/30"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+                <span>{t.retryBtn}</span>
               </button>
             </div>
           )}
 
-          {authStatus.needsSetup && (
-            <p className="mt-4 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200">
-              {t.setupDesc}
-            </p>
-          )}
+          <form onSubmit={handleAuthSubmit} noValidate className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="admin-email"
+                className="block text-xs font-semibold text-zinc-300"
+              >
+                {t.emailLabel}
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="name@domain.com"
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
 
-          {statusLoading ? (
-            <div className="py-10 text-center text-sm text-zinc-400">...</div>
-          ) : (
-            <form onSubmit={handleAuthSubmit} autoComplete="off" className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-semibold text-zinc-300"
+              >
+                {t.passwordLabel}
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="admin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  dir="ltr"
+                  autoComplete={isSetup ? 'new-password' : 'current-password'}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full rounded-lg border border-white/15 bg-[#070709] py-2.5 ps-3.5 pe-11 text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 end-0 flex items-center px-3 text-zinc-400 hover:text-white"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {isSetup && (
               <div>
                 <label
-                  htmlFor="admin-email"
+                  htmlFor="admin-password-confirm"
                   className="block text-xs font-semibold text-zinc-300"
                 >
-                  {t.emailLabel}
+                  {t.confirmPasswordLabel}
                 </label>
                 <input
-                  id="admin-email"
-                  type="email"
+                  id="admin-password-confirm"
+                  type={showPassword ? 'text' : 'password'}
                   dir="ltr"
-                  required
-                  autoComplete="off"
-                  placeholder="name@domain.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
+                  autoComplete="new-password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
+            )}
 
+            {requires2fa && !isSetup && (
               <div>
                 <label
-                  htmlFor="admin-password"
-                  className="block text-xs font-semibold text-zinc-300"
+                  htmlFor="admin-totp"
+                  className="block text-xs font-semibold text-amber-300"
                 >
-                  {t.passLabel}
+                  {t.totpLabel}
                 </label>
-                <div className="relative mt-1.5">
-                  <input
-                    id="admin-password"
-                    type={showPass ? 'text' : 'password'}
-                    dir="ltr"
-                    required
-                    minLength={6}
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2.5 pe-11 text-sm text-white focus:border-amber-400 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((p) => !p)}
-                    aria-label="Toggle password visibility"
-                    className="absolute inset-y-0 end-0 flex w-10 items-center justify-center text-zinc-400 hover:text-white"
-                  >
-                    {showPass ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
+                <input
+                  id="admin-totp"
+                  type="text"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={totpLoginCode}
+                  onChange={(e) => setTotpLoginCode(e.target.value)}
+                  placeholder="123456"
+                  className="mt-1.5 w-full rounded-lg border border-amber-400/50 bg-[#070709] px-3.5 py-2.5 font-mono-nums text-sm tracking-widest text-white focus:border-amber-400 focus:outline-none"
+                />
               </div>
+            )}
 
-              {authStatus.needsSetup && (
-                <div>
-                  <label
-                    htmlFor="admin-password-confirm"
-                    className="block text-xs font-semibold text-zinc-300"
-                  >
-                    {t.confirmPassLabel}
-                  </label>
-                  <input
-                    id="admin-password-confirm"
-                    type={showPass ? 'text' : 'password'}
-                    dir="ltr"
-                    required
-                    minLength={6}
-                    value={confirmPasswordInput}
-                    onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-                  />
-                </div>
-              )}
+            {authStatus?.envManaged && !isSetup && (
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                {t.envManagedLoginHint}
+              </p>
+            )}
 
-              {requires2fa && !authStatus.needsSetup && (
-                <div>
-                  <label
-                    htmlFor="admin-2fa-code"
-                    className="block text-xs font-semibold text-amber-300"
-                  >
-                    {lang === 'ar'
-                      ? 'رمز التحقق الثنائي (2FA — 6 أرقام أو رمز استرداد)'
-                      : '2FA Verification Code (6 digits or backup code)'}
-                  </label>
-                  <input
-                    id="admin-2fa-code"
-                    type="text"
-                    dir="ltr"
-                    required
-                    autoComplete="one-time-code"
-                    placeholder="000000"
-                    value={totpLoginCode}
-                    onChange={(e) => setTotpLoginCode(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-amber-400/50 bg-[#070709] px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-                  />
-                </div>
-              )}
-
-              {authError && (
-                <p
-                  role="alert"
-                  className="rounded-lg border border-red-500/40 bg-red-950/60 px-3.5 py-2 text-xs font-medium text-red-200"
-                >
-                  {authError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-amber-300 disabled:opacity-60"
+            {authError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-500/40 bg-red-950/60 px-3.5 py-2 text-xs font-medium text-red-200"
               >
-                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{authStatus.needsSetup ? t.setupBtn : t.loginBtn}</span>
-              </button>
-            </form>
-          )}
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-300 disabled:opacity-60"
+            >
+              <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>
+                {authBusy ? t.signingInBtn : isSetup ? t.setupBtn : t.loginBtn}
+              </span>
+            </button>
+          </form>
 
           <button
             type="button"
@@ -1297,8 +1545,8 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         {/* Console Header */}
         <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-center">
           <div>
-            <p className="font-mono-nums text-xs font-semibold text-amber-400">
-              {authedEmail}
+            <p dir="ltr" className="font-mono-nums text-xs font-semibold text-amber-400">
+              {sessionEmail || 'waildico58@gmail.com'}
             </p>
             <h1 className="font-editorial mt-1 text-2xl font-semibold text-white sm:text-3xl">
               {t.consoleTitle}
@@ -1322,7 +1570,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
             )}
             <button
               type="button"
-              onClick={() => void fetchDashboard(token)}
+              onClick={() => void fetchDashboard()}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 bg-[#101015] px-3.5 py-2 text-xs font-semibold text-zinc-200 whitespace-nowrap hover:border-amber-400/50"
             >
               <RefreshCw
@@ -1333,17 +1581,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (token) {
-                  void fetch('/api/admin/logout', {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                  }).catch(() => {});
-                }
-                setToken(null);
-                setAuthedEmail('');
-                setDashboard(null);
-              }}
+              onClick={() => void handleSignOut()}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-500/40 bg-red-600/15 px-3.5 py-2 text-xs font-bold text-red-200 whitespace-nowrap hover:bg-red-600/25"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1353,10 +1591,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         </div>
 
         {/* Navigation Tabs */}
-        <div
-          role="tablist"
-          className="mt-6 flex items-center gap-2 overflow-x-auto pb-2"
-        >
+        <div role="tablist" className="mt-6 flex items-center gap-2 overflow-x-auto pb-2">
           {(
             [
               { id: 'analytics', icon: BarChart3 },
@@ -1424,12 +1659,9 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </div>
             </div>
 
-            {/* Daily Bar Chart */}
             <div className="rounded-xl border border-white/10 bg-[#101015] p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-base font-bold text-white">
-                  {t.dailyTitle}
-                </h2>
+                <h2 className="font-display text-base font-bold text-white">{t.dailyTitle}</h2>
                 <button
                   type="button"
                   onClick={() => void handleResetAnalytics()}
@@ -1464,7 +1696,6 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </div>
             </div>
 
-            {/* Breakdowns */}
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <div className="rounded-xl border border-white/10 bg-[#101015] p-5">
                 <h3 className="text-xs font-bold tracking-wider text-amber-400 uppercase">
@@ -1479,9 +1710,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                       .map(([page, count]) => (
                         <li key={page} className="flex justify-between">
                           <span className="text-zinc-300">/{page}</span>
-                          <span className="font-mono-nums font-bold text-white">
-                            {count}
-                          </span>
+                          <span className="font-mono-nums font-bold text-white">{count}</span>
                         </li>
                       ))
                   )}
@@ -1499,9 +1728,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                     Object.entries(dashboard.analytics.byLang).map(([k, count]) => (
                       <li key={k} className="flex justify-between">
                         <span className="uppercase text-zinc-300">{k}</span>
-                        <span className="font-mono-nums font-bold text-white">
-                          {count}
-                        </span>
+                        <span className="font-mono-nums font-bold text-white">{count}</span>
                       </li>
                     ))
                   )}
@@ -1519,9 +1746,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                     Object.entries(dashboard.analytics.byDevice).map(([k, count]) => (
                       <li key={k} className="flex justify-between">
                         <span className="capitalize text-zinc-300">{k}</span>
-                        <span className="font-mono-nums font-bold text-white">
-                          {count}
-                        </span>
+                        <span className="font-mono-nums font-bold text-white">{count}</span>
                       </li>
                     ))
                   )}
@@ -1529,7 +1754,6 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </div>
             </div>
 
-            {/* Recent Visits Log */}
             <div className="rounded-xl border border-white/10 bg-[#101015] p-5">
               <h3 className="text-sm font-bold text-white">{t.recentTitle}</h3>
               <div className="mt-3 overflow-x-auto">
@@ -1612,12 +1836,13 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                         </p>
                         <p className="mt-2 text-xs text-zinc-300">
                           {order.productType} · {order.shapeStyle} · {order.shelvesCount} shelves ·{' '}
-                          {order.quantityTier}
+                          <span className="font-semibold text-amber-300">{order.quantityTier}</span>
                         </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <select
+                          aria-label="Order Status"
                           value={order.status}
                           onChange={(e) =>
                             void handleOrderUpdate(
@@ -1628,18 +1853,22 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                           }
                           className="min-h-9 rounded-lg border border-white/15 bg-[#070709] px-3 py-1.5 text-xs font-bold text-white"
                         >
-                          {(Object.keys(t.orderStatuses) as OrderStatus[]).map((key) => (
-                            <option key={key} value={key}>
-                              {t.orderStatuses[key]}
-                            </option>
-                          ))}
+                          {(['new', 'contacted', 'in_production', 'completed', 'archived'] as const).map(
+                            (st) => (
+                              <option key={st} value={st}>
+                                {t.orderStatuses[st]}
+                              </option>
+                            ),
+                          )}
                         </select>
 
                         <a
-                          href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '213')}`}
+                          href={`https://wa.me/${formatWhatsappPhone(order.phone)}?text=${encodeURIComponent(
+                            `Bonjour ${order.brandName}, suite à votre demande chez WAIL DICO (${order.productType} - ${order.quantityTier})...`,
+                          )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-600/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30"
                         >
                           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{t.waReply}</span>
@@ -1648,23 +1877,20 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                         <button
                           type="button"
                           onClick={() => void handleOrderDelete(order.id)}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-600/20"
+                          aria-label={t.deleteBtn}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-600/20"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t.deleteBtn}</span>
                         </button>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 sm:flex-row">
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                       <input
                         type="text"
                         value={noteDrafts[order.id] ?? ''}
                         onChange={(e) =>
-                          setNoteDrafts((prev) => ({
-                            ...prev,
-                            [order.id]: e.target.value,
-                          }))
+                          setNoteDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
                         }
                         placeholder={t.notePlaceholder}
                         className="flex-1 rounded-lg border border-white/10 bg-[#070709] px-3 py-2 text-xs text-white placeholder:text-zinc-500"
@@ -1678,7 +1904,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                             noteDrafts[order.id] ?? '',
                           )
                         }
-                        className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-4 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-black"
+                        className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t.saveBtn}</span>
@@ -1691,69 +1917,108 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           </div>
         )}
 
-        {/* TAB 3: Upload Photos & Videos */}
+        {/* TAB 3: Upload & Direct HTTPS Media + Publish */}
         {activeTab === 'upload' && dashboard && (
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Upload Box + Publish Form */}
             <div className="space-y-6 lg:col-span-5">
+              {/* Upload / HTTPS Link Card */}
               <div className="rounded-xl border border-white/10 bg-[#101015] p-6">
-                <h2 className="font-display text-lg font-bold text-white">
-                  {t.uploadTitle}
-                </h2>
-                <p className="mt-1.5 text-xs text-zinc-400">{t.uploadHint}</p>
+                <h2 className="font-display text-lg font-bold text-white">{t.uploadTitle}</h2>
+                <p className="mt-1 text-xs text-zinc-400">{t.uploadHint}</p>
 
-                <label className="mt-5 flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-400/50 bg-[#070709] p-6 text-center transition-colors hover:border-amber-400 hover:bg-amber-400/5">
-                  <Upload className="h-6 w-6 text-amber-400" aria-hidden="true" />
-                  <span className="text-sm font-bold text-white">
+                <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-amber-400/40 bg-[#070709] px-4 py-7 text-center transition-colors hover:border-amber-400">
+                  <Upload className="h-7 w-7 text-amber-400" aria-hidden="true" />
+                  <span className="mt-2.5 text-sm font-bold text-white">
                     {uploading ? t.uploading : t.chooseFile}
                   </span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                    onChange={(e) => void handleFileUpload(e)}
                     disabled={uploading}
-                    onChange={handleFileUpload}
                     className="sr-only"
                   />
                 </label>
 
+                <form
+                  onSubmit={handleApplyDirectUrl}
+                  className="mt-5 space-y-3 border-t border-white/10 pt-5"
+                >
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+                    <Link2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                    <span>{t.urlOrTitle}</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDirectUrlKind('image')}
+                      className={`flex-1 rounded-lg border py-1.5 text-xs font-bold ${
+                        directUrlKind === 'image'
+                          ? 'border-amber-400 bg-amber-400 text-black'
+                          : 'border-white/15 bg-[#070709] text-zinc-300'
+                      }`}
+                    >
+                      {t.urlKindImage}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDirectUrlKind('video')}
+                      className={`flex-1 rounded-lg border py-1.5 text-xs font-bold ${
+                        directUrlKind === 'video'
+                          ? 'border-amber-400 bg-amber-400 text-black'
+                          : 'border-white/15 bg-[#070709] text-zinc-300'
+                      }`}
+                    >
+                      {t.urlKindVideo}
+                    </button>
+                  </div>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={directUrlInput}
+                    onChange={(e) => setDirectUrlInput(e.target.value)}
+                    placeholder="https://example.com/media.jpg"
+                    className="w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white placeholder:text-zinc-500"
+                  />
+                  <button
+                    type="submit"
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/25"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.urlApplyBtn}</span>
+                  </button>
+                </form>
+
                 {uploadErr && (
-                  <p className="mt-3 text-xs font-semibold text-red-400">{uploadErr}</p>
+                  <p role="alert" className="mt-3 text-xs font-medium text-red-400">
+                    {uploadErr}
+                  </p>
                 )}
               </div>
 
+              {/* Publish Selected Media Form */}
               {selectedMedia && (
                 <form
                   onSubmit={handlePublishSelected}
                   className="space-y-4 rounded-xl border border-amber-400/40 bg-[#101015] p-6"
                 >
                   <div className="flex items-center gap-2 text-amber-400">
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <h3 className="font-display text-base font-bold">
-                      {selectedMedia.kind === 'image'
-                        ? t.publishPhotoTitle
-                        : t.publishVideoTitle}
+                    {selectedMedia.kind === 'image' ? (
+                      <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <Film className="h-5 w-5" aria-hidden="true" />
+                    )}
+                    <h3 className="font-display text-base font-bold text-white">
+                      {selectedMedia.kind === 'image' ? t.publishPhotoTitle : t.publishVideoTitle}
                     </h3>
                   </div>
 
-                  {selectedMedia.kind === 'image' ? (
-                    <img
-                      src={selectedMedia.url}
-                      alt={selectedMedia.originalName}
-                      className="max-h-48 w-full rounded-lg bg-black object-contain"
-                    />
-                  ) : (
-                    <video
-                      src={selectedMedia.url}
-                      controls
-                      preload="metadata"
-                      className="max-h-48 w-full rounded-lg bg-black"
-                    />
-                  )}
+                  <p dir="ltr" className="truncate font-mono-nums text-xs text-zinc-400">
+                    {selectedMedia.url}
+                  </p>
 
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      {t.titleAr}
-                    </label>
+                    <label className="block text-xs font-semibold text-zinc-300">{t.titleAr}</label>
                     <input
                       type="text"
                       required
@@ -1764,9 +2029,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      {t.titleFr}
-                    </label>
+                    <label className="block text-xs font-semibold text-zinc-300">{t.titleFr}</label>
                     <input
                       type="text"
                       value={pubTitleFr}
@@ -1795,17 +2058,15 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                           </label>
                           <select
                             value={pubCategory}
-                            onChange={(e) =>
-                              setPubCategory(e.target.value as PortfolioCategory)
-                            }
+                            onChange={(e) => setPubCategory(e.target.value as PortfolioCategory)}
                             className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
                           >
-                            <option value="perfumes">Parfums / عطور ومنظفات</option>
-                            <option value="food">Food / مواد غذائية</option>
-                            <option value="pharma">Pharma / صيدليات</option>
-                            <option value="automotive">Automotive / سيارات وزيوت</option>
-                            <option value="facades">Facades / واجهات وديكور 3D</option>
-                            <option value="exhibitions">Exhibitions / معارض</option>
+                            <option value="food">Food / Snacks</option>
+                            <option value="perfumes">Perfumes / Detergents</option>
+                            <option value="pharma">Pharmacy</option>
+                            <option value="automotive">Automotive / Oils</option>
+                            <option value="facades">3D Facades</option>
+                            <option value="exhibitions">Exhibitions</option>
                           </select>
                         </div>
                       </div>
@@ -1832,7 +2093,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                             max={8}
                             value={pubShelves}
                             onChange={(e) => setPubShelves(Number(e.target.value))}
-                            className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                            className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 font-mono-nums text-sm text-white"
                           />
                         </div>
                       </div>
@@ -1853,7 +2114,7 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
                   <button
                     type="submit"
-                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-bold text-black hover:bg-amber-300"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>{t.publishBtn}</span>
@@ -1862,60 +2123,61 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               )}
             </div>
 
-            {/* Uploaded Files Library */}
+            {/* Uploaded Media Library */}
             <div className="rounded-xl border border-white/10 bg-[#101015] p-6 lg:col-span-7">
-              <h2 className="font-display text-lg font-bold text-white">
+              <h3 className="font-display text-base font-bold text-white">
                 {t.mediaLibraryTitle} ({dashboard.uploads.length})
-              </h2>
-
+              </h3>
               {dashboard.uploads.length === 0 ? (
-                <p className="mt-6 text-sm text-zinc-400">{t.noData}</p>
+                <p className="mt-4 text-xs text-zinc-500">{t.noData}</p>
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {dashboard.uploads.map((u) => (
+                  {dashboard.uploads.map((item) => (
                     <div
-                      key={u.filename}
+                      key={item.filename}
                       className="overflow-hidden rounded-lg border border-white/10 bg-[#070709]"
                     >
-                      <div className="flex h-36 items-center justify-center bg-black">
-                        {u.kind === 'image' ? (
+                      <div className="aspect-[16/10] w-full bg-black">
+                        {item.kind === 'image' ? (
                           <img
-                            src={u.url}
-                            alt={u.originalName}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-contain"
+                            src={item.url}
+                            alt={item.originalName}
+                            className="h-full w-full object-cover"
                           />
                         ) : (
                           <video
-                            src={u.url}
+                            src={item.url}
                             controls
-                            preload="none"
-                            className="h-full w-full object-contain"
+                            preload="metadata"
+                            className="h-full w-full object-cover"
                           />
                         )}
                       </div>
-                      <div className="p-3">
-                        <p className="truncate text-xs font-bold text-white">
-                          {u.originalName}
+                      <div className="flex items-center justify-between gap-2 p-3">
+                        <p className="truncate text-xs font-medium text-zinc-200">
+                          {item.originalName}
                         </p>
-                        <p className="font-mono-nums mt-0.5 text-[11px] text-zinc-400">
-                          {u.kind.toUpperCase()} · {formatBytes(u.size)}
-                        </p>
-                        <div className="mt-3 flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setSelectedMedia(u)}
-                            className="flex-1 rounded-md bg-amber-400 px-2.5 py-1.5 text-xs font-bold text-black hover:bg-amber-300"
+                            onClick={() =>
+                              setSelectedMedia({
+                                url: item.url,
+                                kind: item.kind,
+                                label: item.originalName,
+                              })
+                            }
+                            className="rounded-md bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25"
                           >
-                            {t.publishBtn}
+                            {t.useForPublish}
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleDeleteUpload(u.filename)}
-                            className="rounded-md border border-red-500/40 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-600/20"
+                            onClick={() => void handleDeleteUpload(item.filename)}
+                            aria-label={t.deleteBtn}
+                            className="rounded-md p-1.5 text-red-400 hover:bg-red-600/20"
                           >
-                            {t.deleteBtn}
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -1927,76 +2189,66 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           </div>
         )}
 
-        {/* TAB 4: Catalog Control */}
+        {/* TAB 4: Catalog */}
         {activeTab === 'catalog' && dashboard && (
           <div className="mt-6 space-y-8">
-            <div className="rounded-xl border border-white/10 bg-[#101015] p-6">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-2">
-                  <ImageIcon className="h-5 w-5 text-amber-400" aria-hidden="true" />
-                  <h2 className="font-display text-lg font-bold text-white">
-                    {t.catalogPhotos} ({catalogPhotos.length})
-                  </h2>
-                </div>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h2 className="font-display text-lg font-bold text-white">
+                  {t.catalogPhotos} ({catalogPhotos.length})
+                </h2>
                 <input
                   type="search"
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
                   placeholder={t.searchPlaceholder}
-                  className="w-full rounded-lg border border-white/15 bg-[#070709] px-3.5 py-2 text-sm text-white sm:max-w-xs"
+                  className="w-full max-w-xs rounded-lg border border-white/15 bg-[#101015] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500"
                 />
               </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {catalogPhotos.slice(0, 36).map((item) => (
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {catalogPhotos.map((item) => (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
                       item.hidden
-                        ? 'border-red-500/30 bg-red-950/15 opacity-70'
-                        : 'border-white/10 bg-[#070709]'
+                        ? 'border-white/5 bg-[#0a0a0d] opacity-55'
+                        : 'border-white/10 bg-[#101015]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <img
                         src={item.imageSrc}
                         alt={item.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-12 w-12 shrink-0 rounded bg-black object-cover"
+                        className="h-14 w-14 shrink-0 rounded-lg bg-black object-cover"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-white">
-                          {item.title}
-                        </p>
-                        <p className="truncate text-[11px] text-amber-400">
-                          {item.brand}
-                        </p>
+                        <p className="truncate text-xs font-bold text-white">{item.title}</p>
+                        <p className="truncate text-[11px] text-amber-400">{item.brand}</p>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() =>
-                          void handleTogglePortfolioVisibility(item.id, item.hidden)
-                        }
-                        className={`rounded px-2.5 py-1 text-[11px] font-bold ${
+                        onClick={() => void handleTogglePortfolioVisibility(item.id, item.hidden)}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-bold ${
                           item.hidden
-                            ? 'bg-zinc-700 text-zinc-200'
-                            : 'bg-emerald-500/20 text-emerald-300'
+                            ? 'bg-zinc-800 text-zinc-300'
+                            : 'bg-emerald-600/20 text-emerald-300'
                         }`}
                       >
                         {item.hidden ? t.hiddenLabel : t.visibleLabel}
                       </button>
+
                       {item.isCustom && (
                         <button
                           type="button"
                           onClick={() => void handleDeleteCustomPortfolio(item.id)}
                           aria-label={t.deleteBtn}
-                          className="rounded p-1.5 text-red-400 hover:bg-red-500/20"
+                          className="rounded-md p-1.5 text-red-400 hover:bg-red-600/20"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -2005,35 +2257,34 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#101015] p-6">
-              <div className="flex items-center gap-2">
-                <Film className="h-5 w-5 text-amber-400" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-white">
-                  {t.catalogVideos} ({catalogVideos.length})
-                </h2>
-              </div>
-
+            <div>
+              <h2 className="font-display text-lg font-bold text-white">
+                {t.catalogVideos} ({catalogVideos.length})
+              </h2>
               <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
                 {catalogVideos.map((vid) => (
                   <div
                     key={vid.id}
-                    className={`flex items-center justify-between gap-3 rounded-lg border p-4 ${
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-4 ${
                       vid.hidden
-                        ? 'border-red-500/30 bg-red-950/15 opacity-70'
-                        : 'border-white/10 bg-[#070709]'
+                        ? 'border-white/5 bg-[#0a0a0d] opacity-55'
+                        : 'border-white/10 bg-[#101015]'
                     }`}
                   >
-                    <p className="truncate text-sm font-bold text-white">{vid.title}</p>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-white">{vid.title}</p>
+                      <p dir="ltr" className="truncate font-mono-nums text-[11px] text-zinc-400">
+                        {vid.videoSrc}
+                      </p>
+                    </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          void handleToggleVideoVisibility(vid.id, vid.hidden)
-                        }
-                        className={`rounded px-3 py-1 text-xs font-bold ${
+                        onClick={() => void handleToggleVideoVisibility(vid.id, vid.hidden)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-bold ${
                           vid.hidden
-                            ? 'bg-zinc-700 text-zinc-200'
-                            : 'bg-emerald-500/20 text-emerald-300'
+                            ? 'bg-zinc-800 text-zinc-300'
+                            : 'bg-emerald-600/20 text-emerald-300'
                         }`}
                       >
                         {vid.hidden ? t.hiddenLabel : t.visibleLabel}
@@ -2043,9 +2294,9 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                           type="button"
                           onClick={() => void handleDeleteCustomVideo(vid.id)}
                           aria-label={t.deleteBtn}
-                          className="rounded p-1.5 text-red-400 hover:bg-red-500/20"
+                          className="rounded-md p-1.5 text-red-400 hover:bg-red-600/20"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -2056,29 +2307,27 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           </div>
         )}
 
-        {/* TAB 5: Site Settings & Account Security */}
+        {/* TAB 5: Settings & Security */}
         {activeTab === 'settings' && dashboard && (
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Site Contact Overrides */}
             <form
               onSubmit={handleSaveSettings}
-              className="space-y-4 rounded-xl border border-white/10 bg-[#101015] p-6 lg:col-span-7"
+              className="space-y-4 rounded-xl border border-white/10 bg-[#101015] p-6 lg:col-span-6"
             >
-              <h2 className="font-display text-lg font-bold text-white">
-                {t.settingsTitle}
-              </h2>
+              <h2 className="font-display text-lg font-bold text-white">{t.settingsTitle}</h2>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300">Brand Name</label>
+                <input
+                  type="text"
+                  value={brandNameDraft}
+                  onChange={(e) => setBrandNameDraft(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                />
+              </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300">
-                    Brand Name
-                  </label>
-                  <input
-                    type="text"
-                    value={brandNameDraft}
-                    onChange={(e) => setBrandNameDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
-                  />
-                </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300">
                     Phone Display
@@ -2088,45 +2337,50 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                     dir="ltr"
                     value={phoneDraft}
                     onChange={(e) => setPhoneDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                    placeholder="0560 29 50 48"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 font-mono-nums text-sm text-white"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300">
-                    WhatsApp Number (international digits e.g. 213560295048)
+                    WhatsApp Digits
                   </label>
                   <input
                     type="text"
                     dir="ltr"
                     value={whatsappDraft}
                     onChange={(e) => setWhatsappDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                    placeholder="213560295048"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 font-mono-nums text-sm text-white"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300">
-                    Google Maps URL
-                  </label>
-                  <input
-                    type="url"
-                    dir="ltr"
-                    value={mapsDraft}
-                    onChange={(e) => setMapsDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-300">
-                    Facebook URL
-                  </label>
-                  <input
-                    type="url"
-                    dir="ltr"
-                    value={fbDraft}
-                    onChange={(e) => setFbDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300">
+                  Google Maps URL
+                </label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={mapsDraft}
+                  onChange={(e) => setMapsDraft(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300">Facebook URL</label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={fbDraft}
+                  onChange={(e) => setFbDraft(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300">
                     Instagram URL
@@ -2136,19 +2390,17 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
                     dir="ltr"
                     value={igDraft}
                     onChange={(e) => setIgDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
                   />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-zinc-300">
-                    TikTok URL
-                  </label>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300">TikTok URL</label>
                   <input
                     type="url"
                     dir="ltr"
                     value={tiktokDraft}
                     onChange={(e) => setTiktokDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
                   />
                 </div>
               </div>
@@ -2162,217 +2414,211 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
               </button>
             </form>
 
-            <div className="space-y-6 lg:col-span-5">
-              {!dashboard.envManagedPassword && (
-                <form
-                  onSubmit={handleChangePassword}
-                  className="space-y-4 rounded-xl border border-white/10 bg-[#101015] p-6"
-                >
+            {/* Password, 2FA, Session Keys & Backups */}
+            <div className="space-y-6 lg:col-span-6">
+              <div className="space-y-5 rounded-xl border border-white/10 bg-[#101015] p-6">
+                <div className="flex items-center gap-2 text-amber-400">
+                  <Shield className="h-5 w-5" aria-hidden="true" />
                   <h2 className="font-display text-lg font-bold text-white">
-                    {t.passwordTitle}
+                    {t.securityTitle}
                   </h2>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      {t.currentPass}
-                    </label>
-                    <input
-                      type="password"
-                      dir="ltr"
-                      required
-                      value={currPass}
-                      onChange={(e) => setCurrPass(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      {t.newPass}
-                    </label>
-                    <input
-                      type="password"
-                      dir="ltr"
-                      required
-                      minLength={6}
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-sm text-white"
-                    />
-                  </div>
-                  {passMsg && (
-                    <p className="text-xs font-semibold text-amber-300">{passMsg}</p>
-                  )}
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/15"
-                  >
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.saveBtn}</span>
-                  </button>
-                </form>
-              )}
-
-              {/* 2FA, Key Rotation & Safe Backups */}
-              <div className="space-y-4 rounded-xl border border-white/10 bg-[#101015] p-6">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-5 w-5 text-amber-400" aria-hidden="true" />
-                    <h2 className="font-display text-lg font-bold text-white">
-                      {lang === 'ar' ? 'الحماية والنسخ الاحتياطي' : 'Security, 2FA & Backups'}
-                    </h2>
-                  </div>
-                  <span className="font-mono-nums text-[11px] font-bold text-zinc-400">
-                    Key v{dashboard.security?.keyVersion ?? 1}
-                  </span>
                 </div>
 
-                {/* 2FA Block */}
-                <div className="rounded-lg border border-white/10 bg-[#070709] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200">
-                      {lang === 'ar' ? 'التحقق الثنائي (2FA TOTP)' : 'Two-Factor Auth (2FA)'}
-                    </span>
+                {/* Change Password or Env Notice */}
+                <div className="border-t border-white/10 pt-4">
+                  <h3 className="text-xs font-bold text-zinc-300 uppercase">
+                    {t.changePasswordTitle}
+                  </h3>
+                  {dashboard.envManagedPassword ? (
+                    <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/5 p-3 text-xs leading-relaxed text-zinc-300">
+                      {t.envPasswordNotice}
+                    </p>
+                  ) : (
+                    <form onSubmit={handleChangePassword} className="mt-3 space-y-3">
+                      <input
+                        type="password"
+                        dir="ltr"
+                        value={curPassDraft}
+                        onChange={(e) => setCurPassDraft(e.target.value)}
+                        placeholder={t.currentPasswordLabel}
+                        className="w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
+                      />
+                      <input
+                        type="password"
+                        dir="ltr"
+                        value={newPassDraft}
+                        onChange={(e) => setNewPassDraft(e.target.value)}
+                        placeholder={t.newPasswordLabel}
+                        className="w-full rounded-lg border border-white/15 bg-[#070709] px-3 py-2 text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-white/10 px-4 py-1.5 text-xs font-bold text-white hover:bg-white/20"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.updatePasswordBtn}</span>
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {/* 2FA */}
+                <div className="border-t border-white/10 pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-zinc-300 uppercase">{t.twoFaTitle}</h3>
                     <span
-                      className={`text-[11px] font-bold ${
-                        dashboard.security?.twoFactorEnabled ? 'text-emerald-400' : 'text-zinc-400'
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                        dashboard.security.twoFactorEnabled
+                          ? 'bg-emerald-600/20 text-emerald-300'
+                          : 'bg-zinc-800 text-zinc-400'
                       }`}
                     >
-                      {dashboard.security?.twoFactorEnabled
-                        ? lang === 'ar'
-                          ? 'مفعّل'
-                          : 'Enabled'
-                        : lang === 'ar'
-                          ? 'غير مفعّل'
-                          : 'Off'}
+                      {dashboard.security.twoFactorEnabled
+                        ? t.twoFaEnabledBadge
+                        : t.twoFaDisabledBadge}
                     </span>
                   </div>
 
-                  {!dashboard.security?.twoFactorEnabled && !twoFaDraft && (
-                    <button
-                      type="button"
-                      onClick={() => void handleSetup2fa()}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{lang === 'ar' ? 'تفعيل المصادقة الثنائية' : 'Enable 2FA'}</span>
-                    </button>
-                  )}
-
-                  {twoFaDraft && (
-                    <form onSubmit={handleEnable2fa} className="space-y-2.5">
-                      <p className="text-[11px] text-zinc-300">
-                        {lang === 'ar'
-                          ? 'أدخل هذا المفتاح في تطبيق المصادقة (Google Authenticator) ثم أكد بالرمز:'
-                          : 'Add this key to your Authenticator app, then verify:'}
-                      </p>
-                      <code
-                        dir="ltr"
-                        className="block select-all break-all rounded bg-black px-2.5 py-1.5 text-xs font-bold text-amber-300"
-                      >
-                        {twoFaDraft.secret}
-                      </code>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          dir="ltr"
-                          required
-                          placeholder="6-digit code"
-                          value={twoFaVerifyCode}
-                          onChange={(e) => setTwoFaVerifyCode(e.target.value)}
-                          className="w-full rounded-lg border border-white/15 bg-black px-3 py-1.5 text-xs text-white"
-                        />
+                  {!dashboard.security.twoFactorEnabled ? (
+                    <div className="mt-3 space-y-3">
+                      {!pending2faSecret ? (
                         <button
-                          type="submit"
-                          className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-black"
+                          type="button"
+                          onClick={() => void handleStart2faSetup()}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
                         >
-                          {t.saveBtn}
+                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t.setup2faBtn}</span>
                         </button>
-                      </div>
+                      ) : (
+                        <form onSubmit={handleEnable2fa} className="space-y-3">
+                          <div className="rounded-lg border border-white/15 bg-[#070709] p-3 text-xs">
+                            <p className="text-zinc-400">Secret Key:</p>
+                            <p dir="ltr" className="mt-1 font-mono-nums font-bold text-amber-300">
+                              {pending2faSecret}
+                            </p>
+                            {pending2faUri && (
+                              <p
+                                dir="ltr"
+                                className="mt-1.5 truncate font-mono-nums text-[10px] text-zinc-500"
+                              >
+                                {pending2faUri}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              dir="ltr"
+                              inputMode="numeric"
+                              value={twoFaConfirmCode}
+                              onChange={(e) => setTwoFaConfirmCode(e.target.value)}
+                              placeholder="6-digit code"
+                              className="flex-1 rounded-lg border border-white/15 bg-[#070709] px-3 py-2 font-mono-nums text-xs text-white"
+                            />
+                            <button
+                              type="submit"
+                              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                            >
+                              {t.enable2faBtn}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  ) : (
+                    <form onSubmit={handleDisable2fa} className="mt-3 flex gap-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        inputMode="numeric"
+                        value={twoFaDisableCode}
+                        onChange={(e) => setTwoFaDisableCode(e.target.value)}
+                        placeholder="6-digit 2FA code"
+                        className="flex-1 rounded-lg border border-white/15 bg-[#070709] px-3 py-2 font-mono-nums text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-red-500/40 bg-red-600/20 px-3.5 py-2 text-xs font-bold text-red-200 hover:bg-red-600/30"
+                      >
+                        {t.disable2faBtn}
+                      </button>
                     </form>
                   )}
 
                   {backupCodesOnce.length > 0 && (
-                    <div className="rounded border border-emerald-500/30 bg-emerald-950/20 p-3">
-                      <p className="text-[11px] font-bold text-emerald-300">
-                        {lang === 'ar'
-                          ? 'رموز الاسترداد الاحتياطية (احفظها الآن، تظهر مرة واحدة):'
-                          : 'One-time recovery backup codes (save now):'}
-                      </p>
-                      <div dir="ltr" className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono-nums text-xs text-white">
+                    <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-950/30 p-3">
+                      <p className="text-xs font-bold text-emerald-300">2FA Backup Codes:</p>
+                      <div dir="ltr" className="mt-2 grid grid-cols-3 gap-1.5 font-mono-nums text-xs text-white">
                         {backupCodesOnce.map((c) => (
-                          <span key={c} className="rounded bg-black/70 px-2 py-1 text-center">
+                          <span key={c} className="rounded bg-black/40 px-2 py-1 text-center">
                             {c}
                           </span>
                         ))}
                       </div>
                     </div>
                   )}
-
-                  {dashboard.security?.twoFactorEnabled && (
-                    <form onSubmit={handleDisable2fa} className="flex gap-2">
-                      <input
-                        type="text"
-                        dir="ltr"
-                        required
-                        placeholder={lang === 'ar' ? 'رمز 2FA للتعطيل' : '2FA code to disable'}
-                        value={twoFaDisableCode}
-                        onChange={(e) => setTwoFaDisableCode(e.target.value)}
-                        className="w-full rounded-lg border border-white/15 bg-black px-3 py-1.5 text-xs text-white"
-                      />
-                      <button
-                        type="submit"
-                        className="shrink-0 rounded-lg border border-red-500/40 bg-red-600/15 px-3 py-1.5 text-xs font-bold text-red-200"
-                      >
-                        {lang === 'ar' ? 'تعطيل' : 'Disable'}
-                      </button>
-                    </form>
-                  )}
                 </div>
 
-                {/* Key Rotation + Manual Backup */}
-                <div className="flex flex-wrap gap-2">
+                {/* Session Key Rotation */}
+                <div className="flex items-center justify-between border-t border-white/10 pt-4">
+                  <span className="font-mono-nums text-xs text-zinc-400">
+                    Key v{dashboard.security.keyVersion}
+                  </span>
                   <button
                     type="button"
                     onClick={() => void handleRotateKeys()}
-                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/15 bg-[#070709] px-3.5 py-1.5 text-xs font-bold text-zinc-200 hover:border-amber-400/50"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-amber-400/40"
                   >
-                    <KeyRound className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                    <span>{lang === 'ar' ? 'تدوير مفتاح الجلسات' : 'Rotate Signing Key'}</span>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.rotateKeysBtn}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Backups */}
+              <div className="space-y-4 rounded-xl border border-white/10 bg-[#101015] p-6">
+                <h2 className="font-display text-base font-bold text-white">{t.backupsTitle}</h2>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateServerBackup()}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
+                  >
+                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.createBackupBtn}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleCreateBackup()}
-                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/15 bg-[#070709] px-3.5 py-1.5 text-xs font-bold text-zinc-200 hover:border-amber-400/50"
+                    onClick={handleDownloadJsonBackup}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-xs font-bold text-zinc-200 hover:border-amber-400/50"
                   >
-                    <Download className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                    <span>{lang === 'ar' ? 'إنشاء نسخة احتياطية' : 'Create Backup'}</span>
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.downloadJsonBackupBtn}</span>
                   </button>
                 </div>
 
-                {secMsg && (
-                  <p className="text-xs font-semibold text-amber-300">{secMsg}</p>
-                )}
-
-                {(dashboard.security?.backups?.length ?? 0) > 0 && (
-                  <div className="space-y-1.5 border-t border-white/10 pt-3">
-                    <p className="text-[11px] font-bold text-zinc-400">
-                      {lang === 'ar' ? 'أحدث النسخ الاحتياطية:' : 'Recent Safe Backups:'}
-                    </p>
-                    {dashboard.security?.backups.slice(0, 4).map((b) => (
-                      <div
-                        key={b.filename}
-                        className="flex items-center justify-between gap-2 rounded bg-[#070709] px-3 py-1.5 text-[11px]"
+                {dashboard.security.backups.length > 0 && (
+                  <ul className="divide-y divide-white/5 border-t border-white/10 pt-2">
+                    {dashboard.security.backups.slice(0, 6).map((bk) => (
+                      <li
+                        key={bk.filename}
+                        className="flex items-center justify-between gap-2 py-2 text-xs"
                       >
-                        <span className="truncate font-mono-nums text-zinc-300">{b.filename}</span>
+                        <span dir="ltr" className="truncate font-mono-nums text-zinc-300">
+                          {bk.filename}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => void handleDownloadBackup(b.filename)}
-                          className="shrink-0 font-bold text-amber-400 hover:text-amber-300"
+                          onClick={() => void handleDownloadServerBackup(bk.filename)}
+                          className="inline-flex shrink-0 items-center gap-1 text-amber-300 hover:underline"
                         >
-                          {formatBytes(b.size)} ↓
+                          <Download className="h-3 w-3" aria-hidden="true" />
+                          <span>Download</span>
                         </button>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             </div>

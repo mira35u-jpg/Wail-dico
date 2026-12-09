@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized admin account entry mapped by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "Public Site Config",
+      "description": "Public contact overrides and hidden catalog item identifiers.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 80 },
+        "phoneDisplay": { "type": "string", "maxLength": 40 },
+        "phoneHref": { "type": "string", "maxLength": 40 },
+        "whatsappRaw": { "type": "string", "maxLength": 24 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "tiktokUrl": { "type": "string", "maxLength": 300 },
+        "mapsUrl": { "type": "string", "maxLength": 400 },
+        "hiddenPortfolioIds": {
+          "type": "array",
+          "description": "List of hidden portfolio item IDs (max 300)."
+        },
+        "hiddenVideoIds": {
+          "type": "array",
+          "description": "List of hidden video IDs (max 100)."
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hiddenPortfolioIds", "hiddenVideoIds", "updatedAt"]
+    },
+    "PortfolioItem": {
+      "title": "Portfolio Item",
+      "description": "Custom display stand project published from the admin console.",
+      "type": "object",
+      "properties": {
+        "brandLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": {
+          "type": "string",
+          "enum": ["food", "perfumes", "pharma", "automotive", "facades", "exhibitions"]
+        },
+        "shelvesCount": { "type": "integer" },
+        "maxLoadKg": { "type": "integer" },
+        "shapeStyle": {
+          "type": "string",
+          "enum": ["arch", "custom-bottle", "classic", "stepped"]
+        },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "imageSrc": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleFr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "dimensions": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "material": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "summaryAr": { "type": "string", "maxLength": 400 },
+        "summaryFr": { "type": "string", "maxLength": 400 },
+        "summaryEn": { "type": "string", "maxLength": 400 },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandLabel",
+        "category",
+        "shelvesCount",
+        "maxLoadKg",
+        "shapeStyle",
+        "accentColor",
+        "imageSrc",
+        "titleAr",
+        "titleFr",
+        "titleEn",
+        "dimensions",
+        "material",
+        "summaryAr",
+        "summaryFr",
+        "summaryEn",
+        "hidden",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioVideo": {
+      "title": "Portfolio Video",
+      "description": "Custom workshop reel published from the admin console.",
+      "type": "object",
+      "properties": {
+        "videoSrc": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "posterSrc": { "type": "string", "maxLength": 500 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleFr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "categoryLabelAr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "categoryLabelFr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "categoryLabelEn": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summaryAr": { "type": "string", "maxLength": 400 },
+        "summaryFr": { "type": "string", "maxLength": 400 },
+        "summaryEn": { "type": "string", "maxLength": 400 },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "videoSrc",
+        "titleAr",
+        "titleFr",
+        "titleEn",
+        "categoryLabelAr",
+        "categoryLabelFr",
+        "categoryLabelEn",
+        "summaryAr",
+        "summaryFr",
+        "summaryEn",
+        "hidden",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuoteOrder": {
+      "title": "Quote Order",
+      "description": "Customer quote request submitted from the configurator.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 9, "maxLength": 32 },
+        "productType": { "type": "string", "maxLength": 100 },
+        "shapeStyle": { "type": "string", "maxLength": 80 },
+        "shelvesCount": { "type": "integer" },
+        "quantityTier": { "type": "string", "maxLength": 80 },
+        "lang": { "type": "string", "enum": ["fr", "ar", "en"] },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "in_production", "completed", "archived"]
+        },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "phone",
+        "productType",
+        "shapeStyle",
+        "shelvesCount",
+        "quantityTier",
+        "lang",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VisitEvent": {
+      "title": "Analytics Event",
+      "description": "Anonymized page visit or WhatsApp click event.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["visit", "whatsapp_click"] },
+        "page": { "type": "string", "enum": ["home", "works", "process", "faq", "contact"] },
+        "lang": { "type": "string", "enum": ["fr", "ar", "en"] },
+        "device": { "type": "string", "enum": ["mobile", "desktop"] },
+        "day": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "visitorHash": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "page", "lang", "device", "day", "visitorHash", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UIDs."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public site contact settings and hidden item IDs at /site_config/public."
+    },
+    "/portfolio_items/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioItem" },
+      "description": "Custom display stand portfolio items."
+    },
+    "/portfolio_videos/{videoId}": {
+      "schema": { "$ref": "#/entities/PortfolioVideo" },
+      "description": "Custom workshop video items."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/QuoteOrder" },
+      "description": "Private customer quote requests (write-only for visitors, full access for admins)."
+    },
+    "/analytics_visits/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitEvent" },
+      "description": "Anonymized site visit and WhatsApp click events (write-only for visitors, readable/deletable by admins)."
+    }
+  }
+}
