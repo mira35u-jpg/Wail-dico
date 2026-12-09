@@ -116,9 +116,6 @@ interface PendingMedia {
   label: string;
 }
 
-const TOKEN_STORAGE_KEY = 'wail_dico_admin_token';
-const EMAIL_STORAGE_KEY = 'wail_dico_admin_email';
-
 const ADMIN_COPY: Record<
   Language,
   {
@@ -137,6 +134,8 @@ const ADMIN_COPY: Record<
     backBtn: string;
     serverUnreachableTitle: string;
     serverUnreachableHint: string;
+    setupLockedTitle: string;
+    setupLockedHint: string;
     envManagedLoginHint: string;
     consoleTitle: string;
     logoutBtn: string;
@@ -221,6 +220,8 @@ const ADMIN_COPY: Record<
     backBtn: 'العودة إلى الموقع',
     serverUnreachableTitle: 'تنبيه: خادم الإدارة (/api) غير متصل على هذا الرابط',
     serverUnreachableHint: 'تأكد من تشغيل الخادم أو إعادة نشر التحديث الأخير ثم اضغط إعادة المحاولة.',
+    setupLockedTitle: 'تسجيل دخول الإدارة مقفل للحماية حتى يتم ضبط كلمة المرور في الخادم',
+    setupLockedHint: 'لا يمكن إنشاء كلمة مرور من المتصفح على الخادم المنشور. أضف ADMIN_PASSWORD و ADMIN_SESSION_SECRET في إعدادات البيئة (Vercel أو Secrets) ثم أعد النشر.',
     envManagedLoginHint: 'كلمة المرور تتحقق من متغير البيئة ADMIN_PASSWORD في إعدادات الخادم (Secrets).',
     consoleTitle: 'لوحة التحكم الشاملة — WAIL DICO',
     logoutBtn: 'تسجيل الخروج',
@@ -316,6 +317,8 @@ const ADMIN_COPY: Record<
     backBtn: 'Retour au site',
     serverUnreachableTitle: 'Attention : le serveur d’administration (/api) est inaccessible',
     serverUnreachableHint: 'Assurez-vous que le serveur est actif ou redéployez la dernière version, puis réessayez.',
+    setupLockedTitle: 'Connexion admin verrouillée par sécurité',
+    setupLockedHint: 'La création de mot de passe via le navigateur est désactivée en production. Définissez ADMIN_PASSWORD et ADMIN_SESSION_SECRET dans les variables d’environnement (Vercel / Secrets) puis redéployez.',
     envManagedLoginHint: 'Le mot de passe est vérifié via ADMIN_PASSWORD dans les variables du serveur (Secrets).',
     consoleTitle: 'Console d’Administration — WAIL DICO',
     logoutBtn: 'Déconnexion',
@@ -411,6 +414,8 @@ const ADMIN_COPY: Record<
     backBtn: 'Back to Website',
     serverUnreachableTitle: 'Notice: Admin API server (/api) is unreachable on this URL',
     serverUnreachableHint: 'Ensure the backend server is running or redeploy the latest build, then click Retry.',
+    setupLockedTitle: 'Admin login locked until server secret is configured',
+    setupLockedHint: 'Browser password setup is disabled in production. Set ADMIN_PASSWORD and ADMIN_SESSION_SECRET in your host environment variables (Vercel / Secrets), then redeploy.',
     envManagedLoginHint: 'Password is verified against server environment secret ADMIN_PASSWORD.',
     consoleTitle: 'Full Admin Console — WAIL DICO',
     logoutBtn: 'Sign Out',
@@ -509,16 +514,13 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   } = useSiteData();
   const t = ADMIN_COPY[lang];
 
-  const [token, setToken] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || '' : '',
-  );
-  const [sessionEmail, setSessionEmail] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.sessionStorage.getItem(EMAIL_STORAGE_KEY) || '' : '',
-  );
+  const [token, setToken] = useState('');
+  const [sessionEmail, setSessionEmail] = useState('');
 
   const [authStatus, setAuthStatus] = useState<{
     needsSetup: boolean;
     envManaged: boolean;
+    setupLockedInProd: boolean;
   } | null>(null);
   const [serverUnreachable, setServerUnreachable] = useState(false);
   const [serverUnreachableReason, setServerUnreachableReason] = useState('');
@@ -583,8 +585,12 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
     setSessionEmail('');
     setDashboard(null);
     if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-      window.sessionStorage.removeItem(EMAIL_STORAGE_KEY);
+      try {
+        window.sessionStorage.removeItem('wail_dico_admin_token');
+        window.sessionStorage.removeItem('wail_dico_admin_email');
+      } catch {
+        // Ignore storage errors
+      }
     }
   }, []);
 
@@ -623,10 +629,12 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       const data = (await res.json()) as {
         needsSetup?: boolean;
         envManaged?: boolean;
+        setupLockedInProd?: boolean;
       };
       setAuthStatus({
         needsSetup: Boolean(data.needsSetup),
         envManaged: Boolean(data.envManaged),
+        setupLockedInProd: Boolean(data.setupLockedInProd),
       });
     } catch (err) {
       setServerUnreachable(true);
@@ -635,6 +643,14 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.removeItem('wail_dico_admin_token');
+        window.sessionStorage.removeItem('wail_dico_admin_email');
+      } catch {
+        // Ignore storage errors
+      }
+    }
     void checkAuthStatus();
   }, [checkAuthStatus]);
 
@@ -805,10 +821,6 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
       setConfirmPasswordInput('');
       setTotpLoginCode('');
       setRequires2fa(false);
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-        window.sessionStorage.setItem(EMAIL_STORAGE_KEY, authedEmail);
-      }
     } catch (err) {
       setServerUnreachable(true);
       setServerUnreachableReason(err instanceof Error ? err.message : 'Network error');
@@ -1230,9 +1242,6 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
         return;
       }
       setToken(data.token);
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-      }
       flashFeedback(t.savedOk);
       await fetchDashboard();
     } catch {
@@ -1359,7 +1368,8 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
   // 1. Auth Gate Screen (Email + Password only, NO Google Sign-In)
   if (!token) {
-    const isSetup = Boolean(authStatus?.needsSetup);
+    const isSetup = Boolean(authStatus?.needsSetup && !authStatus?.setupLockedInProd);
+    const isLockedInProd = Boolean(authStatus?.setupLockedInProd);
     return (
       <section className="flex min-h-[78vh] items-center justify-center bg-[#070709] px-4 py-14 text-[#F5F3EE]">
         <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#101015] p-6 sm:p-8">
@@ -1377,6 +1387,16 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
           <p className="mt-4 text-xs leading-relaxed text-zinc-400 sm:text-sm">
             {isSetup ? t.setupSubtitle : t.loginSubtitle}
           </p>
+
+          {isLockedInProd && (
+            <div className="mt-5 space-y-2 rounded-xl border border-amber-400/40 bg-amber-950/40 p-4 text-xs leading-relaxed text-amber-100">
+              <div className="flex items-start gap-2 font-bold text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t.setupLockedTitle}</span>
+              </div>
+              <p className="text-amber-100/85">{t.setupLockedHint}</p>
+            </div>
+          )}
 
           {serverUnreachable && (
             <div className="mt-5 space-y-2.5 rounded-xl border border-red-500/40 bg-red-950/50 p-4 text-xs leading-relaxed text-red-100">
@@ -1512,8 +1532,8 @@ export function AdminPage({ lang, onBackHome }: AdminPageProps) {
 
             <button
               type="submit"
-              disabled={authBusy}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-300 disabled:opacity-60"
+              disabled={authBusy || isLockedInProd}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>

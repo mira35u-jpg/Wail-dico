@@ -1050,14 +1050,24 @@ export function createApiApp(options: { includeErrorHandler?: boolean } = {}): E
     const envPassSet = Boolean(
       process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim().length > 0,
     );
-    const needsSetup = !envPassSet && !store.adminPasswordHash;
+    const allowBrowserSetup = !IS_PROD && !IS_VERCEL;
+    const needsSetup = allowBrowserSetup && !envPassSet && !store.adminPasswordHash;
+    const setupLockedInProd = !allowBrowserSetup && !envPassSet && !store.adminPasswordHash;
     res.json({
       needsSetup,
       envManaged: envPassSet,
+      setupLockedInProd,
     });
   });
 
   app.post('/api/admin/setup', (req, res) => {
+    if (IS_PROD || IS_VERCEL) {
+      res.status(403).json({
+        error: 'Initial browser setup is disabled in production. Configure ADMIN_PASSWORD in environment variables.',
+      });
+      return;
+    }
+
     const ip = req.ip || 'unknown';
     if (!checkRateLimit(ip)) {
       res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
@@ -1111,6 +1121,11 @@ export function createApiApp(options: { includeErrorHandler?: boolean } = {}): E
       passMatched = verifyPlainConstantTime(password, envPassword);
     } else if (store.adminPasswordHash) {
       passMatched = verifyPasswordHash(password, store.adminPasswordHash);
+    } else if (IS_PROD || IS_VERCEL) {
+      res.status(503).json({
+        error: 'Admin login is locked until ADMIN_PASSWORD is configured in server environment variables.',
+      });
+      return;
     } else {
       res.status(409).json({ error: 'Initial admin password setup required' });
       return;
